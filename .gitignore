@@ -1,2 +1,5 @@
 # .vsの除外
 .vs/
+.__pycache__/
+.build/
+.env/

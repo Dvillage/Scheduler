@@ -24,8 +24,6 @@ assign.input_setting_csv( members, duration_args, holidays )
 infos = assign.create_assign_info_list( duration_args, holidays )
 
 # 計算
-#print( "[info] 計算方式: Combinatorial Optimization (PuLP)" )
-#calculator.calc_with_combinatorial_optimization( infos, members, 1800 )
 print( "[info] 計算方式: Sequential Filling" )
 
 i = 1
