@@ -2,7 +2,7 @@
 setlocal
 
 REM === PyInstaller é¿çs ===
-py -m PyInstaller script/main.py --onefile --name Scheduler --icon=icon.ico
+py -m PyInstaller script/main.py --onefile --name Scheduler --icon=scheduler.ico
 
 REM === dist/Scheduler Ç™ê∂ê¨Ç≥ÇÍÇÈÇ‹Ç≈ë“Ç¬ÅiîOÇÃÇΩÇﬂÅj ===
 if not exist "dist" (
