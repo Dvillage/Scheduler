@@ -4,7 +4,7 @@
 out/
 # PyInstaller系の除外
 build/
-env/
+dist/
 *.spec
 # Pythonバイトコードの除外
 __pycache__/
