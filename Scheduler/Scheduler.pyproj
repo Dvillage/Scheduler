@@ -21,13 +21,12 @@
     <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="assign.py">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="calculator.py">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="main.py" />
+    <Compile Include="script\assign.py" />
+    <Compile Include="script\calculator.py" />
+    <Compile Include="script\main.py" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="script\" />
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)\Python Tools\Microsoft.PythonTools.targets" />
   <!-- Uncomment the CoreCompile target to enable the Build command in

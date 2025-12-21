@@ -1,5 +1,7 @@
 # .vsの除外
 .vs/
+# PyInstaller系の除外
 .__pycache__/
 .build/
 .env/
+*.spec
