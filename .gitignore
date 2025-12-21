@@ -1,7 +1,11 @@
 # .vsの除外
 .vs/
+# 出力ファイル除外
+out/
 # PyInstaller系の除外
-.__pycache__/
-.build/
-.env/
+build/
+env/
 *.spec
+# Pythonバイトコードの除外
+__pycache__/
+*.py[cod]
