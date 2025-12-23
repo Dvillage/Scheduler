@@ -41,44 +41,66 @@ class TypeSettingFrame(ttk.LabelFrame):
     def __init__(self, master, type_name):
         super().__init__(master, text=type_name)
 
+        self.type_name = type_name
+
+        __row = 0
+
+        # タイプ名設定
+        self.label = tk.StringVar(value="")
+        ttk.Label(self, text="ラベル").grid(row=__row, column=0, sticky="w")
+        self.en_label = ttk.Entry(self, textvariable=self.label, width=8)
+        self.en_label.grid(row=__row, column=1)
+        __row += 1
+
         # 人数指定
-        self.member_count = tk.IntVar(value=14)
-        ttk.Label(self, text="人数 (1-26):").grid(row=0, column=0, sticky="w")
-        ttk.Entry(self, textvariable=self.member_count, width=8).grid(row=0, column=1)
+        self.member_count = tk.IntVar(value=1)
+        ttk.Label(self, text="人数").grid(row=__row, column=0, sticky="w")
+        self.en_member_count = ttk.Entry(self, textvariable=self.member_count, width=8)
+        self.en_member_count.grid(row=__row, column=1)
+        __row += 1
 
         # アサイン間隔
         self.min_assign = tk.IntVar(value=5)
-        ttk.Label(self, text="最小アサイン間隔").grid(row=1, column=0, sticky="w")
-        ttk.Entry(self, textvariable=self.min_assign, width=8).grid(row=1, column=1)
+        ttk.Label(self, text="最小アサイン間隔").grid(row=__row, column=0, sticky="w")
+        ttk.Entry(self, textvariable=self.min_assign, width=8).grid(row=__row, column=1)
+        __row += 1
 
         # 日直アサイン間隔
         self.min_day_assign = tk.IntVar(value=15)
-        ttk.Label(self, text="最小日直アサイン間隔").grid(row=2, column=0, sticky="w")
-        ttk.Entry(self, textvariable=self.min_day_assign, width=8).grid(row=2, column=1)
+        ttk.Label(self, text="最小日直アサイン間隔").grid(
+            row=__row, column=0, sticky="w"
+        )
+        ttk.Entry(self, textvariable=self.min_day_assign, width=8).grid(
+            row=__row, column=1
+        )
+        __row += 1
 
         # 当直アサイン
         self.allow_night = tk.BooleanVar(value=True)
         self.cb_allow_night = ttk.Checkbutton(
             self, text="当直アサイン可", variable=self.allow_night
         )
-        self.cb_allow_night.grid(row=3, column=0, columnspan=2, sticky="w")
+        self.cb_allow_night.grid(row=__row, column=0, columnspan=2, sticky="w")
         self.allow_night.trace_add("write", lambda *args: self.bool_check())
+        __row += 1
 
         # 2連休初日当直
         self.allow_firstday = tk.BooleanVar(value=True)
         self.cb_allow_firstday = ttk.Checkbutton(
             self, text="2連休初日当直可", variable=self.allow_firstday
         )
-        self.cb_allow_firstday.grid(row=4, column=0, columnspan=2, sticky="w")
+        self.cb_allow_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
         self.allow_firstday.trace_add("write", lambda *args: self.bool_check())
+        __row += 1
 
         # 2連休初日当直優先
         self.prefer_firstday = tk.BooleanVar(value=False)
         self.cb_prefer_firstday = ttk.Checkbutton(
             self, text="2連休初日当直優先", variable=self.prefer_firstday
         )
-        self.cb_prefer_firstday.grid(row=5, column=0, columnspan=2, sticky="w")
+        self.cb_prefer_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
         self.prefer_firstday.trace_add("write", lambda *args: self.bool_check())
+        __row += 1
 
         # 初回ステート更新
         self.bool_check()
@@ -117,66 +139,127 @@ class SchedulerApp(tk.Tk):
         super().__init__()
         self.title("Scheduler")
         self.iconbitmap("setting/Scheduler.ico")
+        self.resizable(width=False, height=False)
 
         # --- 基本設定フレーム ---
-        base_frame = ttk.LabelFrame(self, text="基本設定")
-        base_frame.pack(padx=10, pady=10, fill="both", expand=True)
+        self.base_frame = ttk.LabelFrame(self, text="基本設定")
+        self.base_frame.pack(padx=10, pady=10, fill="both", expand=True)
         # 基本設定
-        base_setting_frame = BaseSettingFlame(base_frame)
-        base_setting_frame.grid(row=0, column=0, padx=10, pady=10)
+        self.base_setting_frame = BaseSettingFlame(self.base_frame)
+        self.base_setting_frame.grid(row=0, column=0, padx=10, pady=10)
 
         # --- タイプ設定フレーム ---
-        type_frame = ttk.LabelFrame(self, text="タイプ設定")
-        type_frame.pack(padx=10, pady=10, fill="both", expand=True)
-        # 横並びに4つのタイプ設定
-        type_setting_frames = []
-        for i in range(4):
-            frame = TypeSettingFrame(type_frame, f"タイプ {i+1}")
-            frame.grid(row=0, column=i, padx=10, pady=10)
-            type_setting_frames.append(frame)
+        self.type_frame = ttk.LabelFrame(self, text="タイプ設定")
+        self.type_frame.pack(padx=10, pady=10, fill="both", expand=True)
+        # タイプ設定を保持する配列
+        self.type_setting_frames = []
+        # タイプ増減ボタン
+        type_btn_frame = ttk.Frame(self.type_frame)
+        type_btn_frame.grid(row=0, column=0, padx=2)
+        ttk.Button(type_btn_frame, text="タイプ追加", command=self.add_type).grid(
+            row=0, column=0
+        )
+        ttk.Button(type_btn_frame, text="タイプ削除", command=self.remove_type).grid(
+            row=0, column=1
+        )
 
         # --- メンバー設定フレーム ---
-        member_frame = ttk.LabelFrame(self, text="メンバー設定")
-        member_frame.pack(padx=10, pady=10, fill="both", expand=True)
+        self.member_frame = ttk.LabelFrame(self, text="メンバー設定")
+        self.member_frame.pack(padx=10, pady=10, fill="both", expand=True)
 
         # メンバーリスト
-        self.member_listbox = tk.Listbox(member_frame, height=8)
-        self.member_listbox.pack(side="left", fill="both", expand=True, padx=5, pady=5)
+        self.member_listbox = tk.Listbox(self.member_frame, height=20)
+        self.member_listbox.pack(
+            side="left", fill="both", expand=True, padx=10, pady=10
+        )
 
         # スクロールバー
-        scrollbar = ttk.Scrollbar(member_frame, orient="vertical")
-        scrollbar.pack(side="left", fill="y")
-        self.member_listbox.config(yscrollcommand=scrollbar.set)
-        scrollbar.config(command=self.member_listbox.yview)
+        self.member_scrollbar = ttk.Scrollbar(self.member_frame, orient="vertical")
+        self.member_scrollbar.pack(side="left", fill="y")
+        self.member_listbox.config(yscrollcommand=self.member_scrollbar.set)
+        self.member_scrollbar.config(command=self.member_listbox.yview)
 
         # --- 実行ボタンフレーム ---
-        button_frame = ttk.LabelFrame(self, text="")
-        button_frame.pack(padx=10, pady=10, fill="both", expand=True)
-
-        button_frame.columnconfigure(0, weight=1)
-
-        ttk.Button(button_frame, text="実行", command=self.run, width=20).grid(
+        self.button_frame = ttk.LabelFrame(self, text="")
+        self.button_frame.pack(padx=10, pady=10, fill="both", expand=True)
+        # 右寄せにするための空白設定
+        self.button_frame.columnconfigure(0, weight=1)
+        # 実行ボタン
+        ttk.Button(self.button_frame, text="実行", command=self.run, width=20).grid(
             row=0, column=1, padx=10, pady=10
         )
-        ttk.Button(button_frame, text="設定保存", command=self.run, width=20).grid(
+        ttk.Button(self.button_frame, text="設定保存", command=self.run, width=20).grid(
             row=0, column=2, padx=10, pady=10
         )
+
+        # 初回更新
+        self.add_type()
+        self.update_member_list()
+
+    # ----------------------------------
+    # タイプ追加
+    def add_type(self):
+        number = len(self.type_setting_frames)
+        if number < 8:
+            frame = TypeSettingFrame(self.type_frame, f"タイプ {number+1}")
+            frame.grid(row=1, column=number, padx=10, pady=10)
+            self.type_setting_frames.append(frame)
+            # 全タイプメンバー増減コールバックを設定
+            frame.member_count.trace_add(
+                "write", lambda *args: self.update_member_list()
+            )
+            frame.label.trace_add("write", lambda *args: self.update_member_list())
+            # メンバー更新
+            self.update_member_list()
+
+    # ----------------------------------
+    # タイプ削除
+    def remove_type(self):
+        number = len(self.type_setting_frames)
+        if number > 1:
+            frame = self.type_setting_frames.pop()
+            frame.destroy()
+            # メンバー更新
+            self.update_member_list()
+
+    # ----------------------------------
+    # エクセル方式ラベル計算
+    def index_to_alphabet(self, n):
+        # A → B → ... → Z → AA → AB → ...
+        label = ""
+        n += 1
+        while n > 0:
+            n, r = divmod(n - 1, 26)
+            label = chr(ord("A") + r) + label
+        return label
 
     # ----------------------------------
     # メンバーリストを更新
     def update_member_list(self):
-        try:
-            count = self.member_count_var.get()
-        except tk.TclError:
-            count = 0
-        count = max(0, min(26, count))  # 範囲制限
+        members = []
+        whole_index = 0
 
-        # A, B, C ... を生成
-        new_members = [chr(ord("A") + i) for i in range(count)]
+        for frame in self.type_setting_frames:
+            try:
+                count = frame.member_count.get()
+            except tk.TclError:
+                # 数字じゃなかったら0人扱い
+                count = 0
+            # クランプを入れる
+            count = max(0, min(99, count))
+
+            for i in range(count):
+                alphabet = self.index_to_alphabet(whole_index)
+                label = frame.label.get()
+                if label:
+                    members.append(f"{alphabet} [{label}]")
+                else:
+                    members.append(alphabet)
+                whole_index += 1
 
         # Listbox 更新
         self.member_listbox.delete(0, tk.END)
-        for name in new_members:
+        for name in members:
             self.member_listbox.insert(tk.END, name)
 
     # ----------------------------------
