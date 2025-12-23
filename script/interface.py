@@ -123,7 +123,7 @@ class TypeSettingFrame(ttk.LabelFrame):
             self, text="当直アサイン可", variable=self.allow_night
         )
         self.cb_allow_night.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.allow_night.trace_add("write", lambda *args: self.bool_check())
+        self.allow_night.trace_add("write", lambda *args: self.__bool_check())
         __row += 1
 
         # 2連休初日当直
@@ -132,7 +132,7 @@ class TypeSettingFrame(ttk.LabelFrame):
             self, text="2連休初日当直可", variable=self.allow_firstday
         )
         self.cb_allow_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.allow_firstday.trace_add("write", lambda *args: self.bool_check())
+        self.allow_firstday.trace_add("write", lambda *args: self.__bool_check())
         __row += 1
 
         # 2連休初日当直優先
@@ -141,14 +141,14 @@ class TypeSettingFrame(ttk.LabelFrame):
             self, text="2連休初日当直優先", variable=self.prefer_firstday
         )
         self.cb_prefer_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.prefer_firstday.trace_add("write", lambda *args: self.bool_check())
+        self.prefer_firstday.trace_add("write", lambda *args: self.__bool_check())
         __row += 1
 
         # 初回ステート更新
-        self.bool_check()
+        self.__bool_check()
 
     # ステート更新
-    def bool_check(self):
+    def __bool_check(self):
         if self.allow_night.get():
             # 当直に入ることができる
             self.cb_allow_firstday.state(["!disabled"])
@@ -198,15 +198,15 @@ class SchedulerApp(tk.Tk):
         # タイプ増減ボタン
         type_btn_frame = ttk.Frame(self.type_frame)
         type_btn_frame.grid(row=0, column=0, padx=2)
-        ttk.Button(type_btn_frame, text="タイプ追加", command=self.add_type).grid(
+        ttk.Button(type_btn_frame, text="タイプ追加", command=self.__add_type).grid(
             row=0, column=0
         )
-        ttk.Button(type_btn_frame, text="タイプ削除", command=self.remove_type).grid(
+        ttk.Button(type_btn_frame, text="タイプ削除", command=self.__remove_type).grid(
             row=0, column=1
         )
 
         # --- メンバー設定フレーム ---
-        self.member_frame = ttk.LabelFrame(self, text="メンバー設定")
+        self.member_frame = ttk.LabelFrame(self, text="メンバー一覧")
         self.member_frame.pack(padx=10, pady=10, fill="both", expand=True)
 
         # メンバーリスト
@@ -227,20 +227,20 @@ class SchedulerApp(tk.Tk):
         # 右寄せにするための空白設定
         self.button_frame.columnconfigure(0, weight=1)
         # 実行ボタン
-        ttk.Button(self.button_frame, text="実行", command=self.run, width=20).grid(
+        ttk.Button(self.button_frame, text="実行", command=self.__run, width=20).grid(
             row=0, column=1, padx=10, pady=10
         )
-        ttk.Button(self.button_frame, text="設定保存", command=self.run, width=20).grid(
-            row=0, column=2, padx=10, pady=10
-        )
+        ttk.Button(
+            self.button_frame, text="設定保存", command=self.__run, width=20
+        ).grid(row=0, column=2, padx=10, pady=10)
 
         # 初回更新
-        self.add_type()
-        self.update_member_list()
+        self.__add_type()
+        self.__update_member_list()
 
     # ----------------------------------
     # タイプ追加
-    def add_type(self):
+    def __add_type(self):
         number = len(self.type_setting_frames)
         if number < 8:
             frame = TypeSettingFrame(self.type_frame, f"タイプ {number+1}")
@@ -248,25 +248,25 @@ class SchedulerApp(tk.Tk):
             self.type_setting_frames.append(frame)
             # 全タイプメンバー増減コールバックを設定
             frame.member_count.trace_add(
-                "write", lambda *args: self.update_member_list()
+                "write", lambda *args: self.__update_member_list()
             )
-            frame.label.trace_add("write", lambda *args: self.update_member_list())
+            frame.label.trace_add("write", lambda *args: self.__update_member_list())
             # メンバー更新
-            self.update_member_list()
+            self.__update_member_list()
 
     # ----------------------------------
     # タイプ削除
-    def remove_type(self):
+    def __remove_type(self):
         number = len(self.type_setting_frames)
         if number > 1:
             frame = self.type_setting_frames.pop()
             frame.destroy()
             # メンバー更新
-            self.update_member_list()
+            self.__update_member_list()
 
     # ----------------------------------
     # エクセル方式ラベル計算
-    def index_to_alphabet(self, n):
+    def __index_to_alphabet(self, n):
         # A → B → ... → Z → AA → AB → ...
         label = ""
         n += 1
@@ -277,7 +277,7 @@ class SchedulerApp(tk.Tk):
 
     # ----------------------------------
     # メンバーリストを更新
-    def update_member_list(self):
+    def __update_member_list(self):
         members = []
         whole_index = 0
 
@@ -291,7 +291,7 @@ class SchedulerApp(tk.Tk):
             count = max(0, min(99, count))
 
             for i in range(count):
-                alphabet = self.index_to_alphabet(whole_index)
+                alphabet = self.__index_to_alphabet(whole_index)
                 label = frame.label.get()
                 if label:
                     members.append(f"{alphabet} [{label}]")
@@ -306,7 +306,7 @@ class SchedulerApp(tk.Tk):
 
     # ----------------------------------
     # 実行処理（後でロジックを差し込む）
-    def run(self):
+    def __run(self):
         year = self.start_year.get()
         month = self.start_month.get()
         period = self.duration_month.get()
