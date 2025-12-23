@@ -9,6 +9,7 @@
 import tkinter as tk
 from tkinter import ttk  # ttkは見た目と機能を改善したもの
 from tkinter import messagebox
+from datetime import datetime  # 今年が何年か取得
 
 
 # ----------------------------------
@@ -18,21 +19,45 @@ class BaseSettingFlame(ttk.LabelFrame):
         super().__init__(master, text="")
 
         # 開始年
-        self.start_year = tk.IntVar(value=2026)
-        ttk.Label(self, text="開始年 (1-9999):").grid(row=0, column=0, sticky="w")
-        ttk.Entry(self, textvariable=self.start_year, width=10).grid(row=0, column=1)
+        now = datetime.now()
+        self.start_year = tk.IntVar(value=now.year)
+        ttk.Label(self, text=f"開始年 ({now.year}-2999):").grid(
+            row=0, column=0, sticky="w"
+        )
+        ttk.Spinbox(
+            self,
+            increment=1,
+            from_=now.year,
+            to=2999,
+            textvariable=self.start_year,
+            width=10,
+        ).grid(row=0, column=1)
 
         # 開始月
         self.start_month = tk.IntVar(value=4)
-        ttk.Label(self, text="開始月 (1-12):").grid(row=1, column=0, sticky="w")
-        ttk.Entry(self, textvariable=self.start_month, width=10).grid(row=1, column=1)
+        ttk.Label(self, text="開始月 (1-12): ").grid(row=1, column=0, sticky="w")
+        ttk.Spinbox(
+            self,
+            increment=1,
+            from_=1,
+            to=12,
+            textvariable=self.start_month,
+            width=10,
+        ).grid(row=1, column=1)
 
         # 期間
-        self.duration_month = tk.IntVar(value=12)
-        ttk.Label(self, text="期間（月） (1-24):").grid(row=2, column=0, sticky="w")
-        ttk.Entry(self, textvariable=self.duration_month, width=10).grid(
-            row=2, column=1
+        self.duration_month = tk.IntVar(value=6)
+        ttk.Label(self, text="何ヶ月分作るか (1-24): ").grid(
+            row=2, column=0, sticky="w"
         )
+        ttk.Spinbox(
+            self,
+            increment=1,
+            from_=1,
+            to=24,
+            textvariable=self.duration_month,
+            width=10,
+        ).grid(row=2, column=1)
 
 
 # ----------------------------------
@@ -41,38 +66,55 @@ class TypeSettingFrame(ttk.LabelFrame):
     def __init__(self, master, type_name):
         super().__init__(master, text=type_name)
 
-        self.type_name = type_name
-
         __row = 0
 
         # タイプ名設定
         self.label = tk.StringVar(value="")
-        ttk.Label(self, text="ラベル").grid(row=__row, column=0, sticky="w")
+        ttk.Label(self, text="タイプ名(あれば): ").grid(row=__row, column=0, sticky="w")
         self.en_label = ttk.Entry(self, textvariable=self.label, width=8)
         self.en_label.grid(row=__row, column=1)
         __row += 1
 
         # 人数指定
-        self.member_count = tk.IntVar(value=1)
-        ttk.Label(self, text="人数").grid(row=__row, column=0, sticky="w")
-        self.en_member_count = ttk.Entry(self, textvariable=self.member_count, width=8)
+        self.member_count = tk.IntVar(value=5)
+        ttk.Label(self, text="人数: ").grid(row=__row, column=0, sticky="w")
+        self.en_member_count = ttk.Spinbox(
+            self,
+            increment=1,
+            from_=1,
+            to=99,
+            textvariable=self.member_count,
+            width=8,
+        )
         self.en_member_count.grid(row=__row, column=1)
         __row += 1
 
         # アサイン間隔
         self.min_assign = tk.IntVar(value=5)
-        ttk.Label(self, text="最小アサイン間隔").grid(row=__row, column=0, sticky="w")
-        ttk.Entry(self, textvariable=self.min_assign, width=8).grid(row=__row, column=1)
+        ttk.Label(self, text="最小アサイン間隔: ").grid(row=__row, column=0, sticky="w")
+        ttk.Spinbox(
+            self,
+            increment=1,
+            from_=1,
+            to=30,
+            textvariable=self.min_assign,
+            width=8,
+        ).grid(row=__row, column=1)
         __row += 1
 
         # 日直アサイン間隔
         self.min_day_assign = tk.IntVar(value=15)
-        ttk.Label(self, text="最小日直アサイン間隔").grid(
+        ttk.Label(self, text="最小日直アサイン間隔: ").grid(
             row=__row, column=0, sticky="w"
         )
-        ttk.Entry(self, textvariable=self.min_day_assign, width=8).grid(
-            row=__row, column=1
-        )
+        ttk.Spinbox(
+            self,
+            increment=1,
+            from_=1,
+            to=30,
+            textvariable=self.min_day_assign,
+            width=8,
+        ).grid(row=__row, column=1)
         __row += 1
 
         # 当直アサイン
