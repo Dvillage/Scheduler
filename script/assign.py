@@ -1,4 +1,3 @@
-
 # ----------------------------------
 # file  : assign.py
 # author: Yuji Demura
@@ -14,8 +13,11 @@
 
 # 外部モジュール
 import calendar
-import csv
+import csv  # そのうち消す
 import os
+
+# 内部モジュール
+import csv_util
 
 
 # ----------------------------------
@@ -118,97 +120,6 @@ class Info:
 
 
 # ----------------------------------
-def safe_read_csv(path):
-    """
-    CSV/TSV/セミコロン区切りやエンコーディングを
-    自動判定して安全に読み取る関数
-    """
-    encodings_to_try = ["utf-8-sig", "utf-8", "cp932"]
-
-    # --- 1. エンコーディングを順番に試す ---
-    for enc in encodings_to_try:
-        try:
-            with open(path, "r", encoding=enc, newline="") as f:
-                sample = f.read(2048)
-                f.seek(0)
-            encoding_used = enc
-            break
-        except UnicodeDecodeError:
-            continue
-    else:
-        raise RuntimeError(f"[fatal] csvファイルを読み取れませんでした: {path}")
-
-    # --- 2. 区切り文字を推測 ---
-    with open(path, "r", encoding=encoding_used, newline="") as f:
-        sample = f.read(2048)
-        f.seek(0)
-
-        sniffer = csv.Sniffer()
-
-        # sample が空だと sniff が失敗する
-        if not sample.strip():
-            print(
-                f"[Warning] csvファイルが空ファイルまたは内容が少なすぎるため区切り文字を推測できません: {path}"
-            )
-            dialect = csv.get_dialect("excel")
-            dialect.delimiter = ","
-        else:
-            try:
-                # sniffで区切り文字を推測
-                dialect = sniffer.sniff(sample)
-
-                # 誤判定（改行を判定してしまった）のケア
-                if dialect.delimiter in (
-                    "\r",
-                    "\n",
-                ):
-                    dialect.delimiter = ","  # 実質使われない区切り文字
-
-            except Exception:
-                print(f"[Warning] csvファイルの区切り文字推測に失敗しました: {path}")
-                dialect = csv.get_dialect("excel")
-                dialect.delimiter = ","
-
-        reader = csv.reader(f, dialect)
-        return list(reader)
-
-
-# ----------------------------------
-def remove_empty_rows(rows: list[list[str]]) -> list[list[str]]:
-    """
-    読み込んだcsvの空行を削除する関数
-    """
-    cleaned = []
-    for row in rows:
-        # row が空、または ["", "", ...] のような行を除外
-        if not row:
-            continue
-        if all(cell.strip() == "" for cell in row):
-            continue
-        cleaned.append(row)
-    return cleaned
-
-
-# ----------------------------------
-def normalize_rows(rows: list[list[str]], expected_cols: int) -> list[list[str]]:
-    """
-    読み込んだcsvの列数を揃える関数
-    """
-    normalized = []
-    for row in rows:
-        # 多すぎる列は切り捨て
-        if len(row) > expected_cols:
-            row = row[:expected_cols]  # 指定した列まで取り出す
-
-        # 足りない列は空文字で埋める
-        if len(row) < expected_cols:
-            row = row + [""] * (expected_cols - len(row))  # 足りない列を追加
-
-        normalized.append(row)
-    return normalized
-
-
-# ----------------------------------
 def input_setting_csv(
     members: list[str], duration_args: DurationArgs, holidays: list[Holiday]
 ):
@@ -217,9 +128,7 @@ def input_setting_csv(
     ファイル名はハードコーディングです
     """
     # --- setting からの情報 ---
-    rows = safe_read_csv("setting/setting.csv")
-    rows = remove_empty_rows(rows)
-    rows = normalize_rows(rows, expected_cols=2)
+    rows = csv_util.safe_read_csv("setting/setting.csv", 2)
 
     # 必須5行を読み取る
     try:
@@ -232,18 +141,14 @@ def input_setting_csv(
         raise RuntimeError(f"[fatal] setting.csv の値が整数ではありません")
 
     # --- member_list からの情報 ---
-    rows = safe_read_csv("setting/member_list.csv")
-    rows = remove_empty_rows(rows)
-    rows = normalize_rows(rows, expected_cols=1)
+    rows = csv_util.safe_read_csv("setting/member_list.csv", 1)
 
     # メンバー追加
     for row in rows:
         members.append(row[0])
 
     # --- setting からの情報 ---
-    rows = safe_read_csv("setting/holiday_list.csv")
-    rows = remove_empty_rows(rows)
-    rows = normalize_rows(rows, expected_cols=3)
+    rows = csv_util.safe_read_csv("setting/holiday_list.csv", 3)
 
     # 休日追加
     for row in rows:
