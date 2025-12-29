@@ -420,12 +420,27 @@ class SchedulerApp(tk.Tk):
     # ----------------------------------
     # 実行処理
     def __run(self):
-        year = self.base_setting_frame.start_year.get()
-        month = self.base_setting_frame.start_month.get()
-        period = self.base_setting_frame.duration_month.get()
+        start_year = self.base_setting_frame.start_year.get()
+        start_month = self.base_setting_frame.start_month.get()
+        duration_month = self.base_setting_frame.duration_month.get()
         members = list(self.member_listbox.get(0, tk.END))
 
+        # カレンダー作成
+        assign_list = []
+        assign_list = assign.create_calendar(
+            start_year,
+            start_month,
+            duration_month,
+        )
+
+        # デバッグ出力
+        for result in assign_list:
+            print(
+                f"{result.get_year()}年{result.get_month()}月{result.get_date()}日：{result.get_assign_day()}/{result.get_assign_night()}"
+            )
+
+        # メッセージボックス
         messagebox.showinfo(
             APP_NAME,
-            f"開始: {year}/{month}\n期間: {period}ヶ月\nメンバー数: {len(members)}",
+            f"開始: {start_year}/{start_month}\n期間: {duration_month}ヶ月\nメンバー数: {len(members)}",
         )

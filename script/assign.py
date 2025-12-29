@@ -2,8 +2,7 @@
 # file  : assign.py
 # author: Yuji Demura
 #
-# アサインデータを管理するクラスやメソッド
-# ※ 命名規則として以下はややこしいので注意
+# アサインリスト（カレンダー）管理
 # month  : 月
 # date   : 日付
 # weekday: 曜日（0-6 が 日-土）
