@@ -13,6 +13,7 @@ import tempfile
 
 # ----------------------------------
 # csvの安全な書き出し
+# 互換性のためSJISで出力
 def safe_write_csv(path: str, rows: list[list[str]]):
     # ディレクトリが存在しない場合は作成
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -41,7 +42,7 @@ def safe_write_csv(path: str, rows: list[list[str]]):
 
 # ----------------------------------
 # csvの安全な読み込み
-# CSV/TSV/セミコロン区切りやエンコーディング[UTF8 BOM有無 ShiftJis]を自動判定
+# CSV/TSV/セミコロン区切りやエンコーディング[SJIS UTF8 BOM有無]を自動判定
 def safe_read_csv(path: str, expected_cols: int) -> list[list[str]]:
     read_list = __safe_read_csv(path)
     read_list = __remove_empty_rows(read_list)
