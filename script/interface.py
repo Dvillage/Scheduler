@@ -50,7 +50,7 @@ class BaseSettingFlame(ttk.LabelFrame):
         ).grid(row=0, column=1)
 
         # 開始月
-        self.start_month = tk.IntVar(value=4)
+        self.start_month = tk.IntVar(value=now.month)
         ttk.Label(self, text=BASE_PARAM1).grid(row=1, column=0, sticky="w")
         ttk.Spinbox(
             self,
