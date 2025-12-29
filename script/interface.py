@@ -14,6 +14,7 @@ from datetime import datetime  # 今年が何年か取得
 
 # 内部モジュール
 import csv_util
+import assign
 
 # 定数など
 APP_NAME = "Scheduler Tool"
@@ -239,9 +240,9 @@ class SchedulerApp(tk.Tk):
         # 右寄せにするための空白設定
         self.button_frame.columnconfigure(0, weight=1)
         # 実行ボタン
-        ttk.Button(self.button_frame, text="実行", command=self.__run, width=20).grid(
-            row=0, column=1, padx=10, pady=10
-        )
+        ttk.Button(
+            self.button_frame, text="スケジュール作成", command=self.__run, width=20
+        ).grid(row=0, column=1, padx=10, pady=10)
         ttk.Button(
             self.button_frame, text="設定保存", command=self.__save, width=20
         ).grid(row=0, column=2, padx=10, pady=10)
@@ -417,11 +418,11 @@ class SchedulerApp(tk.Tk):
             messagebox.showerror(APP_NAME, "設定の読み込みに失敗しました")
 
     # ----------------------------------
-    # 実行処理（後でロジックを差し込む）
+    # 実行処理
     def __run(self):
-        year = self.start_year.get()
-        month = self.start_month.get()
-        period = self.duration_month.get()
+        year = self.base_setting_frame.start_year.get()
+        month = self.base_setting_frame.start_month.get()
+        period = self.base_setting_frame.duration_month.get()
         members = list(self.member_listbox.get(0, tk.END))
 
         messagebox.showinfo(

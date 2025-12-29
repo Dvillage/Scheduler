@@ -42,7 +42,7 @@ def safe_write_csv(path, data):
 # ----------------------------------
 # csvの安全な読み込み
 # CSV/TSV/セミコロン区切りやエンコーディング[UTF8 BOM有無 ShiftJis]を自動判定
-def safe_read_csv(path, expected_cols: int):
+def safe_read_csv(path, expected_cols):
     read_list = __safe_read_csv(path)
     read_list = __remove_empty_rows(read_list)
     read_list = __normalize_rows(read_list, expected_cols)

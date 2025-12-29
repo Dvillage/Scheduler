@@ -13,58 +13,12 @@
 
 # 外部モジュール
 import calendar
-import csv  # そのうち消す
-import os
-
-# 内部モジュール
-import csv_util
 
 
 # ----------------------------------
-class DurationArgs:
+# ある一日のアサイン情報
+class Assign:
     """
-    計算する期間を表すためのクラスです
-
-    start_year    :開始年
-    start_month   :開始月
-    dulation_month:期間（何か月か）
-
-    interbal_week :制約条件パラメータ
-    interbal_month:
-    """
-
-    def __init__(self):
-        self.start_year = 0
-        self.start_month = 0
-        self.dulation_month = 0
-
-        self.interbal_week = 0
-        self.interbal_month = 0
-
-
-# ----------------------------------
-class Holiday:
-    """
-    休日情報を表すためのクラスです
-
-    year    :年
-    month   :月
-    date    :日
-    """
-
-    def __init__(self):
-        self.year = 0
-        self.month = 0
-        self.date = 0
-
-
-# ----------------------------------
-class Info:
-    """
-    ある一日のアサイン情報を格納するためだけのクラスです
-    計算結果（アサインされたか）以外は変更不可能で初期化時に指定する必要があります
-
-    __idx         : ユニークな管理番号
     __year        : 年
     __month       : 月
     __date        : 日
@@ -74,10 +28,7 @@ class Info:
     __assign_day  : 日直にアサインされている人物
     """
 
-    def __init__(
-        self, idx: int, year: int, month: int, date: int, weekday: int, is_holiday: bool
-    ):
-        self.__idx = idx
+    def __init__(self, year, month, date, weekday, is_holiday):
         self.__year = year
         self.__month = month
         self.__date = date
@@ -94,9 +45,6 @@ class Info:
         self.__assign_day = assign_day
 
     # getter
-    def get_idx(self):
-        return self.__idx
-
     def get_year(self):
         return self.__year
 
@@ -120,81 +68,16 @@ class Info:
 
 
 # ----------------------------------
-def input_setting_csv(
-    members: list[str], duration_args: DurationArgs, holidays: list[Holiday]
-):
-    """
-    csvの指定ファイル名をパラメータに読み込みます
-    ファイル名はハードコーディングです
-    """
-    # --- setting からの情報 ---
-    rows = csv_util.safe_read_csv("setting/setting.csv", 2)
-
-    # 必須5行を読み取る
-    try:
-        duration_args.start_year = int(rows[0][1])
-        duration_args.start_month = int(rows[1][1])
-        duration_args.dulation_month = int(rows[2][1])
-        duration_args.interbal_week = int(rows[3][1])
-        duration_args.interbal_month = int(rows[4][1])
-    except ValueError:
-        raise RuntimeError(f"[fatal] setting.csv の値が整数ではありません")
-
-    # --- member_list からの情報 ---
-    rows = csv_util.safe_read_csv("setting/member_list.csv", 1)
-
-    # メンバー追加
-    for row in rows:
-        members.append(row[0])
-
-    # --- setting からの情報 ---
-    rows = csv_util.safe_read_csv("setting/holiday_list.csv", 3)
-
-    # 休日追加
-    for row in rows:
-        try:
-            holiday = Holiday()
-            holiday.year = int(row[0])
-            holiday.month = int(row[1])
-            holiday.date = int(row[2])
-        except ValueError:
-            raise RuntimeError(
-                f"[fatal] holiday_list.csv の値が整数ではありません: {row}"
-            )
-
-
-# ----------------------------------
-def create_assign_info_list(
-    duration_args: DurationArgs, holidays: list[Holiday]
-) -> list[Info]:
-    """
-    入力した範囲のアサインリスト（infoの配列）を作成して返します
-    """
-    # エラーチェック
-    if duration_args.start_year < 1 or duration_args.start_year > 9999:
-        raise RuntimeError(f"[fatal] 開始年が不正です: {duration_args.start_year}")
-    if duration_args.start_month < 1 or duration_args.start_month > 12:
-        raise RuntimeError(f"[fatal] 開始月が不正です: {duration_args.start_month}")
-    if duration_args.dulation_month < 1 or duration_args.dulation_month > 999:
-        raise RuntimeError(f"[fatal] 期間が不正です: {duration_args.dulation_month}")
-    if duration_args.interbal_week < 0 or duration_args.interbal_week > 999:
-        raise RuntimeError(
-            f"[fatal] 最小アサイン間隔が不正です: {duration_args.interbal_week}"
-        )
-    if duration_args.interbal_month < 1 or duration_args.interbal_month > 999:
-        raise RuntimeError(
-            f"[fatal] 最小日直アサイン間隔が不正です: {duration_args.interbal_month}"
-        )
-
+# カレンダー（アサイン情報のリスト）を作成
+def create_calendar(start_year, start_month, duration_month) -> list[Assign]:
     # カレンダー作成
+    assign_list = []
     cl = calendar.Calendar()
 
-    infos = []
-    month = duration_args.start_month
-    year = duration_args.start_year
-    idx_dates = 0
-    for i in range(duration_args.dulation_month):
-
+    month = start_month
+    year = start_year
+    # 月でループ
+    for _ in range(duration_month):
         # 月のカレンダーの取得 list[ list[ tuple[ int, int ] ] ]
         # https://docs.python.org/ja/3/library/calendar.html より
         # year 年 month 月の週のリストを返します。週は7つの日付の数字と曜日を表す数字のタプルからなるリストです。
@@ -215,26 +98,24 @@ def create_assign_info_list(
                         is_holiday = True
 
                     # 追加休日なら休日フラグをオンに
-                    for holiday in holidays:
-                        if (
-                            year == holiday.year
-                            and month == holiday.month
-                            and date_info[0] == holiday.date
-                        ):
-                            is_holiday = True
-                            break
+                    # for holiday in holidays:
+                    #    if (
+                    #        year == holiday.year
+                    #        and month == holiday.month
+                    #        and date_info[0] == holiday.date
+                    #    ):
+                    #        is_holiday = True
+                    #        break
 
                     # リストに追加
-                    info = Info(
-                        idx_dates,
+                    info = Assign(
                         year,
                         month,
                         date_info[0],
                         weekday_idx_start_from_sunday,
                         is_holiday,
                     )
-                    infos.append(info)
-                    idx_dates += 1
+                    assign_list.append(info)
 
         # 月のインクリメント
         month += 1
@@ -242,11 +123,11 @@ def create_assign_info_list(
             year += 1
             month = 1
 
-    return infos
+    return assign_list
 
 
 # ----------------------------------
-def output_assign_csv(infos: list[Info], members: list[str], filename: str):
+def output_assign_csv(infos: list[Assign], members: list[str], filename: str):
     """
     計算結果をcsvとして出力します
     同時に問題がありそうなシフトにはワーニングを出します

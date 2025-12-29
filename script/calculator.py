@@ -1,4 +1,3 @@
-
 # ----------------------------------
 # file  : calculator.py
 # author: Yuji Demura
@@ -94,7 +93,7 @@ class MemberState:
 
 # ----------------------------------
 def calc_with_sequential_filling(
-    infos: list[assign.Info], members, interbal_week_set: int, interbal_month_set: int
+    infos: list[assign.Assign], members, interbal_week_set: int, interbal_month_set: int
 ) -> bool:
     """
     条件を満たすように逐次的にスケジュールを埋めていく方法です
