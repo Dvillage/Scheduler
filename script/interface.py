@@ -16,6 +16,7 @@ from datetime import datetime  # 今年が何年か取得
 # 内部モジュール
 import csv_util
 import assign
+import calculator
 
 # 定数など
 APP_NAME = "Scheduler Tool"
@@ -221,16 +222,16 @@ class SchedulerApp(tk.Tk):
         self.member_frame.pack(padx=10, pady=10, fill="both", expand=True)
 
         # メンバーリスト
-        self.member_listbox = tk.Listbox(self.member_frame, height=20)
-        self.member_listbox.pack(
+        self.member_label_listbox = tk.Listbox(self.member_frame, height=20)
+        self.member_label_listbox.pack(
             side="left", fill="both", expand=True, padx=10, pady=10
         )
 
         # スクロールバー
         self.member_scrollbar = ttk.Scrollbar(self.member_frame, orient="vertical")
         self.member_scrollbar.pack(side="left", fill="y")
-        self.member_listbox.config(yscrollcommand=self.member_scrollbar.set)
-        self.member_scrollbar.config(command=self.member_listbox.yview)
+        self.member_label_listbox.config(yscrollcommand=self.member_scrollbar.set)
+        self.member_scrollbar.config(command=self.member_label_listbox.yview)
 
         # --- 実行ボタンフレーム ---
         self.button_frame = ttk.LabelFrame(self, text="")
@@ -311,9 +312,9 @@ class SchedulerApp(tk.Tk):
                 whole_index += 1
 
         # Listbox 更新
-        self.member_listbox.delete(0, tk.END)
+        self.member_label_listbox.delete(0, tk.END)
         for name in members:
-            self.member_listbox.insert(tk.END, name)
+            self.member_label_listbox.insert(tk.END, name)
 
     # ----------------------------------
     # 設定保存処理
@@ -427,7 +428,7 @@ class SchedulerApp(tk.Tk):
         start_year = self.base_setting_frame.start_year.get()
         start_month = self.base_setting_frame.start_month.get()
         duration_month = self.base_setting_frame.duration_month.get()
-        members = list(self.member_listbox.get(0, tk.END))
+        member_label_list = list(self.member_label_listbox.get(0, tk.END))
 
         # カレンダー作成
         assign_list: list[assign.Assign] = []
@@ -437,14 +438,36 @@ class SchedulerApp(tk.Tk):
             duration_month,
         )
 
+        # メンバー情報作成
+        member_list: list[calculator.MemberState] = []
+        member_idx = 0  # メンバーごとのidx
+        type_idx = 0  # タイプごとのidx
+        for frame in self.type_setting_frames:
+            for _ in range(frame.member_count.get()):
+                member_state = calculator.MemberState(
+                    member_label_list[member_idx],
+                    member_idx,
+                    type_idx,
+                    frame.min_assign.get(),
+                    frame.min_day_assign.get(),
+                    frame.is_allow_night.get(),
+                    frame.is_allow_firstday.get(),
+                    frame.is_prefer_firstday.get(),
+                )
+                member_list.append(member_state)
+                member_idx += 1
+            type_idx += 1
+
         # デバッグ出力
         for result in assign_list:
             print(
                 f"{result.get_year()}年{result.get_month()}月{result.get_date()}日：{result.get_assign_day()}/{result.get_assign_night()}"
             )
+        for member in member_list:
+            print(f"{member.label}")
 
         # メッセージボックス
         messagebox.showinfo(
             APP_NAME,
-            f"開始: {start_year}/{start_month}\n期間: {duration_month}ヶ月\nメンバー数: {len(members)}",
+            f"開始: {start_year}/{start_month}\n期間: {duration_month}ヶ月\nメンバー数: {member_idx}",
         )

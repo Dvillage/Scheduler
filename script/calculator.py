@@ -29,17 +29,35 @@ class MemberState:
 
     # ----------------------------------
     # 初期化
-    def __init__(self, idx: int, interbal_week: int, interbal_month: int):
+    def __init__(
+        self,
+        label: str,
+        idx: int,
+        type_idx: int,
+        min_assign: int,
+        min_day_assign: int,
+        is_allow_night: bool,
+        is_allow_firstday: bool,
+        is_prefer_firstday: bool,
+    ):
+        # メンバー情報
+        self.label = label
         self.idx = idx
+        self.type_idx = type_idx
+        self.__min_assign = min_assign
+        self.__min_day_assign = min_day_assign
+        self.is_allow_night = is_allow_night
+        self.is_allow_firstday = is_allow_firstday
+        self.is_prefer_firstday = is_prefer_firstday
+
+        # 計算に使用するデータ
         self.assigned_num = [0, 0]
         self.assigned_weekday_num = [0, 0, 0, 0, 0, 0, 0]
-        self.interbal_week = -999
-        self.interbal_month = -999
+        self.interbal_assign = -999
+        self.interbal_day_assign = -999
         self.is_last_akenasi = False
         self.akenasi_num = 0
         self.is_last_shumatu = False
-        self.__interbal_week = interbal_week
-        self.__interbal_month = interbal_month
 
     # ----------------------------------
     # 入力された曜日と現在最小アサインの曜日の差を計算
@@ -53,7 +71,7 @@ class MemberState:
     # ----------------------------------
     # 当直にアサインされた
     def add_assign_night(self, weekday: int, is_akenasi: bool):
-        self.interbal_week = self.__interbal_week
+        self.interbal_assign = self.__min_assign
         self.assigned_num[0] += 1
         self.assigned_weekday_num[weekday] += 1
         # 明けなしかどうかで処理分岐
@@ -71,21 +89,24 @@ class MemberState:
     # ----------------------------------
     # 日直にアサインされた
     def add_assign_day(self, weekday: int):
-        self.interbal_week = self.__interbal_week
-        self.interbal_month = self.__interbal_month
+        self.interbal_assign = self.__min_assign
+        self.interbal_day_assign = self.__min_day_assign
         self.assigned_num[1] += 1
         self.assigned_weekday_num[weekday] += 1
 
     # ----------------------------------
     # インターバルの更新
     def update_interbal(self):
-        self.interbal_week -= 1
-        self.interbal_month -= 1
+        self.interbal_assign -= 1
+        self.interbal_day_assign -= 1
 
 
 # ----------------------------------
 def calc_with_sequential_filling(
-    infos: list[assign.Assign], members, interbal_week_set: int, interbal_month_set: int
+    assign_list: list[assign.Assign],
+    members,
+    interbal_week_set: int,
+    interbal_month_set: int,
 ) -> bool:
     """
     条件を満たすように逐次的にスケジュールを埋めていく方法です
@@ -112,13 +133,13 @@ def calc_with_sequential_filling(
         member_idx += 1
 
     # ------------------メインループ（日付 i で回す）
-    for i, info in enumerate(infos):
+    for i, info in enumerate(assign_list):
 
         # この日が明けなし当直に該当するか
         is_akenasi_night = False
-        if i + 1 < len(infos):
+        if i + 1 < len(assign_list):
             # 翌日が休日の場合は明けなし当直
-            if infos[i + 1].is_holiday():
+            if assign_list[i + 1].is_holiday():
                 is_akenasi_night = True
             else:
                 is_akenasi_night = False
