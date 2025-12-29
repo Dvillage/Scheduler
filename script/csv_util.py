@@ -7,6 +7,35 @@
 
 # 外部モジュール
 import csv
+import os
+import tempfile
+
+
+# ----------------------------------
+# csvの安全な書き出し
+def safe_write_csv(path, data):
+    # ディレクトリが存在しない場合は作成
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    # 一時ファイルにまず書き込む（途中で失敗しても既存ファイルを壊さない）
+    dir_name = os.path.dirname(path)
+    fd, tmp_path = tempfile.mkstemp(dir=dir_name, suffix=".tmp")
+    os.close(fd)
+
+    try:
+        with open(tmp_path, "w", newline="", encoding="cp932", errors="replace") as f:
+            writer = csv.writer(f)
+            for row in data:
+                writer.writerow(row)
+
+        # 書き込み成功後にアトミックリネーム
+        os.replace(tmp_path, path)
+
+    except Exception as e:
+        # 失敗した一時ファイルは削除
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise e
 
 
 # ----------------------------------
@@ -23,7 +52,7 @@ def safe_read_csv(path, expected_cols: int):
 # csv読み込み内部処理
 def __safe_read_csv(path):
     # --- 1. エンコーディングを順番に試す ---
-    encodings_to_try = ["utf-8-sig", "utf-8", "cp932"]
+    encodings_to_try = ["cp932", "utf-8-sig", "utf-8"]
     for enc in encodings_to_try:
         try:  # ここで全体の例外をcatch
             with open(path, "r", encoding=enc, newline="") as f:
