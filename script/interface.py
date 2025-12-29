@@ -6,10 +6,28 @@
 # ----------------------------------
 
 # 外部モジュール
+import os
 import tkinter as tk
 from tkinter import ttk  # ttkは見た目と機能を改善したもの
 from tkinter import messagebox
 from datetime import datetime  # 今年が何年か取得
+
+# 内部モジュール
+import csv_util
+
+# 定数など
+APP_NAME = "Scheduler Tool"
+SAVE_FILE_NAME = "setting/save.csv"
+BASE_PARAM0 = "開始年（~2999）"
+BASE_PARAM1 = "開始月（1~12）"
+BASE_PARAM2 = "何ヶ月分作るか（1~24）"
+TYPE_PARAM0 = "タイプ名（あれば）"
+TYPE_PARAM1 = "人数"
+TYPE_PARAM2 = "最小アサイン間隔"
+TYPE_PARAM3 = "最小日直アサイン間隔"
+TYPE_PARAM4 = "当直アサイン可"
+TYPE_PARAM5 = "2連休初日当直可"
+TYPE_PARAM6 = "2連休初日当直優先"
 
 
 # ----------------------------------
@@ -21,9 +39,7 @@ class BaseSettingFlame(ttk.LabelFrame):
         # 開始年
         now = datetime.now()
         self.start_year = tk.IntVar(value=now.year)
-        ttk.Label(self, text=f"開始年 ({now.year}-2999):").grid(
-            row=0, column=0, sticky="w"
-        )
+        ttk.Label(self, text=BASE_PARAM0).grid(row=0, column=0, sticky="w")
         ttk.Spinbox(
             self,
             increment=1,
@@ -35,7 +51,7 @@ class BaseSettingFlame(ttk.LabelFrame):
 
         # 開始月
         self.start_month = tk.IntVar(value=4)
-        ttk.Label(self, text="開始月 (1-12): ").grid(row=1, column=0, sticky="w")
+        ttk.Label(self, text=BASE_PARAM1).grid(row=1, column=0, sticky="w")
         ttk.Spinbox(
             self,
             increment=1,
@@ -47,9 +63,7 @@ class BaseSettingFlame(ttk.LabelFrame):
 
         # 期間
         self.duration_month = tk.IntVar(value=6)
-        ttk.Label(self, text="何ヶ月分作るか (1-24): ").grid(
-            row=2, column=0, sticky="w"
-        )
+        ttk.Label(self, text=BASE_PARAM2).grid(row=2, column=0, sticky="w")
         ttk.Spinbox(
             self,
             increment=1,
@@ -70,14 +84,14 @@ class TypeSettingFrame(ttk.LabelFrame):
 
         # タイプ名設定
         self.label = tk.StringVar(value="")
-        ttk.Label(self, text="タイプ名(あれば): ").grid(row=__row, column=0, sticky="w")
+        ttk.Label(self, text=TYPE_PARAM0).grid(row=__row, column=0, sticky="w")
         self.en_label = ttk.Entry(self, textvariable=self.label, width=8)
         self.en_label.grid(row=__row, column=1)
         __row += 1
 
         # 人数指定
         self.member_count = tk.IntVar(value=5)
-        ttk.Label(self, text="人数: ").grid(row=__row, column=0, sticky="w")
+        ttk.Label(self, text=TYPE_PARAM1).grid(row=__row, column=0, sticky="w")
         self.en_member_count = ttk.Spinbox(
             self,
             increment=1,
@@ -91,7 +105,7 @@ class TypeSettingFrame(ttk.LabelFrame):
 
         # アサイン間隔
         self.min_assign = tk.IntVar(value=5)
-        ttk.Label(self, text="最小アサイン間隔: ").grid(row=__row, column=0, sticky="w")
+        ttk.Label(self, text=TYPE_PARAM2).grid(row=__row, column=0, sticky="w")
         ttk.Spinbox(
             self,
             increment=1,
@@ -104,9 +118,7 @@ class TypeSettingFrame(ttk.LabelFrame):
 
         # 日直アサイン間隔
         self.min_day_assign = tk.IntVar(value=15)
-        ttk.Label(self, text="最小日直アサイン間隔: ").grid(
-            row=__row, column=0, sticky="w"
-        )
+        ttk.Label(self, text=TYPE_PARAM3).grid(row=__row, column=0, sticky="w")
         ttk.Spinbox(
             self,
             increment=1,
@@ -120,7 +132,7 @@ class TypeSettingFrame(ttk.LabelFrame):
         # 当直アサイン
         self.allow_night = tk.BooleanVar(value=True)
         self.cb_allow_night = ttk.Checkbutton(
-            self, text="当直アサイン可", variable=self.allow_night
+            self, text=TYPE_PARAM4, variable=self.allow_night
         )
         self.cb_allow_night.grid(row=__row, column=0, columnspan=2, sticky="w")
         self.allow_night.trace_add("write", lambda *args: self.__bool_check())
@@ -129,7 +141,7 @@ class TypeSettingFrame(ttk.LabelFrame):
         # 2連休初日当直
         self.allow_firstday = tk.BooleanVar(value=True)
         self.cb_allow_firstday = ttk.Checkbutton(
-            self, text="2連休初日当直可", variable=self.allow_firstday
+            self, text=TYPE_PARAM5, variable=self.allow_firstday
         )
         self.cb_allow_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
         self.allow_firstday.trace_add("write", lambda *args: self.__bool_check())
@@ -138,7 +150,7 @@ class TypeSettingFrame(ttk.LabelFrame):
         # 2連休初日当直優先
         self.prefer_firstday = tk.BooleanVar(value=False)
         self.cb_prefer_firstday = ttk.Checkbutton(
-            self, text="2連休初日当直優先", variable=self.prefer_firstday
+            self, text=TYPE_PARAM6, variable=self.prefer_firstday
         )
         self.cb_prefer_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
         self.prefer_firstday.trace_add("write", lambda *args: self.__bool_check())
@@ -179,7 +191,7 @@ class TypeSettingFrame(ttk.LabelFrame):
 class SchedulerApp(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Scheduler")
+        self.title(APP_NAME)
         self.iconbitmap("setting/Scheduler.ico")
         self.resizable(width=False, height=False)
 
@@ -231,11 +243,11 @@ class SchedulerApp(tk.Tk):
             row=0, column=1, padx=10, pady=10
         )
         ttk.Button(
-            self.button_frame, text="設定保存", command=self.__run, width=20
+            self.button_frame, text="設定保存", command=self.__save, width=20
         ).grid(row=0, column=2, padx=10, pady=10)
 
         # 初回更新
-        self.__add_type()
+        self.__load()
         self.__update_member_list()
 
     # ----------------------------------
@@ -305,6 +317,106 @@ class SchedulerApp(tk.Tk):
             self.member_listbox.insert(tk.END, name)
 
     # ----------------------------------
+    # 設定保存処理
+    def __save(self):
+        try:
+            # rows は [["開始年", "2025"], ["開始月", "1"], ...] の形式
+            rows = []
+
+            # --- baseframe の基本情報 ---
+            rows.append([BASE_PARAM0, self.base_setting_frame.start_year.get()])
+            rows.append([BASE_PARAM1, self.base_setting_frame.start_month.get()])
+            rows.append([BASE_PARAM2, self.base_setting_frame.duration_month.get()])
+
+            # --- type_setting_frames の繰り返し ---
+            for frame in self.type_setting_frames:
+                rows.append([TYPE_PARAM0, frame.label.get()])
+                rows.append([TYPE_PARAM1, frame.member_count.get()])
+                rows.append([TYPE_PARAM2, frame.min_assign.get()])
+                rows.append([TYPE_PARAM3, frame.min_day_assign.get()])
+
+                # bool → 0/1 に変換
+                rows.append([TYPE_PARAM4, 1 if frame.allow_night.get() else 0])
+                rows.append([TYPE_PARAM5, 1 if frame.allow_firstday.get() else 0])
+                rows.append([TYPE_PARAM6, 1 if frame.prefer_firstday.get() else 0])
+
+            csv_util.safe_write_csv(SAVE_FILE_NAME, rows)
+
+            print("[Info] 設定ファイルを正常に保存しました")
+            messagebox.showinfo(
+                APP_NAME,
+                "設定を保存しました",
+            )
+        except Exception as e:
+            print(f"[Error] 設定ファイル保存中にエラー「{e}」が発生しました")
+            messagebox.showerror(
+                APP_NAME,
+                "設定の保存に失敗しました",
+            )
+
+    # ----------------------------------
+    # 設定読み込み処理
+    def __load(self):
+        try:
+            # --- ファイルが存在しない場合は正常扱いで終了 ---
+            if not os.path.exists(SAVE_FILE_NAME):
+                print("[Info] 設定ファイルが存在しないためデフォルト設定で起動します")
+                self.__add_type()  # 最低1つはタイプがいる
+                return
+            rows = csv_util.safe_read_csv(SAVE_FILE_NAME, 2)
+
+            # rows は [["開始年","2025"], ["開始月","1"], ...] の形式
+            idx = 0
+
+            # --- baseframe の基本情報 ---
+            self.base_setting_frame.start_year.set(int(rows[idx][1]))
+            idx += 1
+            self.base_setting_frame.start_month.set(int(rows[idx][1]))
+            idx += 1
+            self.base_setting_frame.duration_month.set(int(rows[idx][1]))
+            idx += 1
+
+            # --- 既存の type_setting_frames を全削除 ---
+            self.type_setting_frames.clear()
+
+            # --- 残り行数からタイプ数を計算 ---
+            remaining = len(rows) - idx
+            TYPE_BLOCK = 7  # 1 タイプあたり 7 行
+            if remaining % TYPE_BLOCK != 0 or remaining == 0:
+                raise ValueError("設定ファイルの形式が不正です（行数が合いません）")
+            type_count = remaining // TYPE_BLOCK
+
+            # --- タイプを必要数だけ新規生成 ---
+            for _ in range(type_count):
+                self.__add_type()
+
+            # --- 各タイプの値をセット ---
+            for frame in self.type_setting_frames:
+                frame.label.set(rows[idx][1])
+                idx += 1
+                frame.member_count.set(int(rows[idx][1]))
+                idx += 1
+                frame.min_assign.set(int(rows[idx][1]))
+                idx += 1
+                frame.min_day_assign.set(int(rows[idx][1]))
+                idx += 1
+
+                frame.allow_night.set(bool(int(rows[idx][1])))
+                idx += 1
+                frame.allow_firstday.set(bool(int(rows[idx][1])))
+                idx += 1
+                frame.prefer_firstday.set(bool(int(rows[idx][1])))
+                idx += 1
+
+            print("[Info] 設定ファイルを正常に読み込みました")
+
+        except Exception as e:
+            self.type_setting_frames.clear()
+            self.__add_type()  # 最低1つはタイプがいる
+            print(f"[Error] 設定ファイル読み込み中にエラー「{e}」が発生しました")
+            messagebox.showerror(APP_NAME, "設定の読み込みに失敗しました")
+
+    # ----------------------------------
     # 実行処理（後でロジックを差し込む）
     def __run(self):
         year = self.start_year.get()
@@ -313,6 +425,6 @@ class SchedulerApp(tk.Tk):
         members = list(self.member_listbox.get(0, tk.END))
 
         messagebox.showinfo(
-            "確認",
+            APP_NAME,
             f"開始: {year}/{month}\n期間: {period}ヶ月\nメンバー数: {len(members)}",
         )

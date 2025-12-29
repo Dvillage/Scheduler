@@ -9,3 +9,5 @@ dist/
 # Pythonバイトコードの除外
 __pycache__/
 *.py[cod]
+# セーブデータ除外
+save.csv

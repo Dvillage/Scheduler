@@ -35,6 +35,7 @@ def safe_write_csv(path, data):
         # 失敗した一時ファイルは削除
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
+        print(f"[Error] 想定外のエラー「{e}」が発生しました: {path}")
         raise e
 
 
