@@ -27,7 +27,11 @@ class Assign:
     __assign_day  : 日直にアサインされている人物
     """
 
-    def __init__(self, year, month, date, weekday, is_holiday):
+    # ----------------------------------
+    # 初期化
+    def __init__(
+        self, year: int, month: int, date: int, weekday: int, is_holiday: bool
+    ):
         self.__year = year
         self.__month = month
         self.__date = date
@@ -36,39 +40,43 @@ class Assign:
         self.__assign_night = ""
         self.__assign_day = ""
 
+    # ----------------------------------
     # setter
-    def set_assign_night(self, assign_night):
+    def set_assign_night(self, assign_night: str):
         self.__assign_night = assign_night
 
-    def set_assign_day(self, assign_day):
+    def set_assign_day(self, assign_day: str):
         self.__assign_day = assign_day
 
+    # ----------------------------------
     # getter
-    def get_year(self):
+    def get_year(self) -> int:
         return self.__year
 
-    def get_month(self):
+    def get_month(self) -> int:
         return self.__month
 
-    def get_date(self):
+    def get_date(self) -> int:
         return self.__date
 
-    def get_weekday(self):
+    def get_weekday(self) -> int:
         return self.__weekday
 
-    def is_holiday(self):
+    def is_holiday(self) -> bool:
         return self.__is_holiday
 
-    def get_assign_night(self):
+    def get_assign_night(self) -> str:
         return self.__assign_night
 
-    def get_assign_day(self):
+    def get_assign_day(self) -> str:
         return self.__assign_day
 
 
 # ----------------------------------
 # カレンダー（アサイン情報のリスト）を作成
-def create_calendar(start_year, start_month, duration_month) -> list[Assign]:
+def create_calendar(
+    start_year: int, start_month: int, duration_month: int
+) -> list[Assign]:
     # カレンダー作成
     assign_list = []
     cl = calendar.Calendar()

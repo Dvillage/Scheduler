@@ -13,7 +13,7 @@ import tempfile
 
 # ----------------------------------
 # csvの安全な書き出し
-def safe_write_csv(path, data):
+def safe_write_csv(path: str, rows: list[list[str]]):
     # ディレクトリが存在しない場合は作成
     os.makedirs(os.path.dirname(path), exist_ok=True)
 
@@ -25,7 +25,7 @@ def safe_write_csv(path, data):
     try:
         with open(tmp_path, "w", newline="", encoding="cp932", errors="replace") as f:
             writer = csv.writer(f)
-            for row in data:
+            for row in rows:
                 writer.writerow(row)
 
         # 書き込み成功後にアトミックリネーム
@@ -42,7 +42,7 @@ def safe_write_csv(path, data):
 # ----------------------------------
 # csvの安全な読み込み
 # CSV/TSV/セミコロン区切りやエンコーディング[UTF8 BOM有無 ShiftJis]を自動判定
-def safe_read_csv(path, expected_cols):
+def safe_read_csv(path: str, expected_cols: int) -> list[list[str]]:
     read_list = __safe_read_csv(path)
     read_list = __remove_empty_rows(read_list)
     read_list = __normalize_rows(read_list, expected_cols)
@@ -51,7 +51,7 @@ def safe_read_csv(path, expected_cols):
 
 # ----------------------------------
 # csv読み込み内部処理
-def __safe_read_csv(path):
+def __safe_read_csv(path: str):
     # --- 1. エンコーディングを順番に試す ---
     encodings_to_try = ["cp932", "utf-8-sig", "utf-8"]
     for enc in encodings_to_try:

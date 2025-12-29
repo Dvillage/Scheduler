@@ -3,6 +3,7 @@
 # author: Yuji Demura
 #
 # ツールのインターフェース
+# SchedulerAppが本体
 # ----------------------------------
 
 # 外部モジュール
@@ -33,8 +34,10 @@ TYPE_PARAM6 = "2連休初日当直優先"
 
 # ----------------------------------
 # 基本設定フレーム
-class BaseSettingFlame(ttk.LabelFrame):
-    def __init__(self, master):
+class __BaseSettingFlame(ttk.LabelFrame):
+    # ----------------------------------
+    # 初期化
+    def __init__(self, master: ttk.LabelFrame):
         super().__init__(master, text="")
 
         # 開始年
@@ -77,8 +80,10 @@ class BaseSettingFlame(ttk.LabelFrame):
 
 # ----------------------------------
 # タイプ設定フレーム
-class TypeSettingFrame(ttk.LabelFrame):
-    def __init__(self, master, type_name):
+class __TypeSettingFrame(ttk.LabelFrame):
+    # ----------------------------------
+    # 初期化
+    def __init__(self, master: ttk.LabelFrame, type_name: str):
         super().__init__(master, text=type_name)
 
         __row = 0
@@ -131,41 +136,42 @@ class TypeSettingFrame(ttk.LabelFrame):
         __row += 1
 
         # 当直アサイン
-        self.allow_night = tk.BooleanVar(value=True)
+        self.is_allow_night = tk.BooleanVar(value=True)
         self.cb_allow_night = ttk.Checkbutton(
-            self, text=TYPE_PARAM4, variable=self.allow_night
+            self, text=TYPE_PARAM4, variable=self.is_allow_night
         )
         self.cb_allow_night.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.allow_night.trace_add("write", lambda *args: self.__bool_check())
+        self.is_allow_night.trace_add("write", lambda *args: self.__bool_check())
         __row += 1
 
         # 2連休初日当直
-        self.allow_firstday = tk.BooleanVar(value=True)
+        self.is_allow_firstday = tk.BooleanVar(value=True)
         self.cb_allow_firstday = ttk.Checkbutton(
-            self, text=TYPE_PARAM5, variable=self.allow_firstday
+            self, text=TYPE_PARAM5, variable=self.is_allow_firstday
         )
         self.cb_allow_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.allow_firstday.trace_add("write", lambda *args: self.__bool_check())
+        self.is_allow_firstday.trace_add("write", lambda *args: self.__bool_check())
         __row += 1
 
         # 2連休初日当直優先
-        self.prefer_firstday = tk.BooleanVar(value=False)
+        self.is_prefer_firstday = tk.BooleanVar(value=False)
         self.cb_prefer_firstday = ttk.Checkbutton(
-            self, text=TYPE_PARAM6, variable=self.prefer_firstday
+            self, text=TYPE_PARAM6, variable=self.is_prefer_firstday
         )
         self.cb_prefer_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.prefer_firstday.trace_add("write", lambda *args: self.__bool_check())
+        self.is_prefer_firstday.trace_add("write", lambda *args: self.__bool_check())
         __row += 1
 
         # 初回ステート更新
         self.__bool_check()
 
+    # ----------------------------------
     # ステート更新
     def __bool_check(self):
-        if self.allow_night.get():
+        if self.is_allow_night.get():
             # 当直に入ることができる
             self.cb_allow_firstday.state(["!disabled"])
-            if self.allow_firstday.get():
+            if self.is_allow_firstday.get():
                 # 2連休初日当直に入ることができる
                 self.cb_prefer_firstday.state(["!disabled"])
             else:
@@ -176,20 +182,12 @@ class TypeSettingFrame(ttk.LabelFrame):
             self.cb_allow_firstday.state(["disabled"])
             self.cb_prefer_firstday.state(["disabled"])
 
-    # 値取得
-    def get_values(self):
-        return {
-            "min_assign": self.min_assign.get(),
-            "min_day_assign": self.min_day_assign.get(),
-            "allow_night": self.allow_night.get(),
-            "allow_firstday": self.allow_firstday.get(),
-            "prefer_firstday": self.prefer_firstday.get(),
-        }
-
 
 # ----------------------------------
 # メイン処理
 class SchedulerApp(tk.Tk):
+    # ----------------------------------
+    # 初期化
     def __init__(self):
         super().__init__()
         self.title(APP_NAME)
@@ -200,14 +198,14 @@ class SchedulerApp(tk.Tk):
         self.base_frame = ttk.LabelFrame(self, text="基本設定")
         self.base_frame.pack(padx=10, pady=10, fill="both", expand=True)
         # 基本設定
-        self.base_setting_frame = BaseSettingFlame(self.base_frame)
+        self.base_setting_frame = __BaseSettingFlame(self.base_frame)
         self.base_setting_frame.grid(row=0, column=0, padx=10, pady=10)
 
         # --- タイプ設定フレーム ---
         self.type_frame = ttk.LabelFrame(self, text="タイプ設定")
         self.type_frame.pack(padx=10, pady=10, fill="both", expand=True)
         # タイプ設定を保持する配列
-        self.type_setting_frames = []
+        self.type_setting_frames: list[__TypeSettingFrame] = []
         # タイプ増減ボタン
         type_btn_frame = ttk.Frame(self.type_frame)
         type_btn_frame.grid(row=0, column=0, padx=2)
@@ -256,7 +254,7 @@ class SchedulerApp(tk.Tk):
     def __add_type(self):
         number = len(self.type_setting_frames)
         if number < 8:
-            frame = TypeSettingFrame(self.type_frame, f"タイプ {number+1}")
+            frame = __TypeSettingFrame(self.type_frame, f"タイプ {number+1}")
             frame.grid(row=1, column=number, padx=10, pady=10)
             self.type_setting_frames.append(frame)
             # 全タイプメンバー増減コールバックを設定
@@ -279,7 +277,7 @@ class SchedulerApp(tk.Tk):
 
     # ----------------------------------
     # エクセル方式ラベル計算
-    def __index_to_alphabet(self, n):
+    def __index_to_alphabet(self, n: int) -> str:
         # A → B → ... → Z → AA → AB → ...
         label = ""
         n += 1
@@ -303,7 +301,7 @@ class SchedulerApp(tk.Tk):
             # クランプを入れる
             count = max(0, min(99, count))
 
-            for i in range(count):
+            for _ in range(count):
                 alphabet = self.__index_to_alphabet(whole_index)
                 label = frame.label.get()
                 if label:
@@ -325,21 +323,27 @@ class SchedulerApp(tk.Tk):
             rows = []
 
             # --- baseframe の基本情報 ---
-            rows.append([BASE_PARAM0, self.base_setting_frame.start_year.get()])
-            rows.append([BASE_PARAM1, self.base_setting_frame.start_month.get()])
-            rows.append([BASE_PARAM2, self.base_setting_frame.duration_month.get()])
+            rows.append([BASE_PARAM0, str(self.base_setting_frame.start_year.get())])
+            rows.append([BASE_PARAM1, str(self.base_setting_frame.start_month.get())])
+            rows.append(
+                [BASE_PARAM2, str(self.base_setting_frame.duration_month.get())]
+            )
 
             # --- type_setting_frames の繰り返し ---
             for frame in self.type_setting_frames:
                 rows.append([TYPE_PARAM0, frame.label.get()])
-                rows.append([TYPE_PARAM1, frame.member_count.get()])
-                rows.append([TYPE_PARAM2, frame.min_assign.get()])
-                rows.append([TYPE_PARAM3, frame.min_day_assign.get()])
+                rows.append([TYPE_PARAM1, str(frame.member_count.get())])
+                rows.append([TYPE_PARAM2, str(frame.min_assign.get())])
+                rows.append([TYPE_PARAM3, str(frame.min_day_assign.get())])
 
                 # bool → 0/1 に変換
-                rows.append([TYPE_PARAM4, 1 if frame.allow_night.get() else 0])
-                rows.append([TYPE_PARAM5, 1 if frame.allow_firstday.get() else 0])
-                rows.append([TYPE_PARAM6, 1 if frame.prefer_firstday.get() else 0])
+                rows.append([TYPE_PARAM4, str(1 if frame.is_allow_night.get() else 0)])
+                rows.append(
+                    [TYPE_PARAM5, str(1 if frame.is_allow_firstday.get() else 0)]
+                )
+                rows.append(
+                    [TYPE_PARAM6, str(1 if frame.is_prefer_firstday.get() else 0)]
+                )
 
             csv_util.safe_write_csv(SAVE_FILE_NAME, rows)
 
@@ -385,7 +389,7 @@ class SchedulerApp(tk.Tk):
             TYPE_BLOCK = 7  # 1 タイプあたり 7 行
             if remaining % TYPE_BLOCK != 0 or remaining == 0:
                 raise ValueError("設定ファイルの形式が不正です（行数が合いません）")
-            type_count = remaining // TYPE_BLOCK
+            type_count = remaining // TYPE_BLOCK  # //はfloor演算子
 
             # --- タイプを必要数だけ新規生成 ---
             for _ in range(type_count):
@@ -402,11 +406,11 @@ class SchedulerApp(tk.Tk):
                 frame.min_day_assign.set(int(rows[idx][1]))
                 idx += 1
 
-                frame.allow_night.set(bool(int(rows[idx][1])))
+                frame.is_allow_night.set(bool(int(rows[idx][1])))
                 idx += 1
-                frame.allow_firstday.set(bool(int(rows[idx][1])))
+                frame.is_allow_firstday.set(bool(int(rows[idx][1])))
                 idx += 1
-                frame.prefer_firstday.set(bool(int(rows[idx][1])))
+                frame.is_prefer_firstday.set(bool(int(rows[idx][1])))
                 idx += 1
 
             print("[Info] 設定ファイルを正常に読み込みました")
@@ -426,7 +430,7 @@ class SchedulerApp(tk.Tk):
         members = list(self.member_listbox.get(0, tk.END))
 
         # カレンダー作成
-        assign_list = []
+        assign_list: list[assign.Assign] = []
         assign_list = assign.create_calendar(
             start_year,
             start_month,
