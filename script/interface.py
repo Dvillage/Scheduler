@@ -34,7 +34,7 @@ TYPE_PARAM6 = "2連休初日当直優先"
 
 # ----------------------------------
 # 基本設定フレーム
-class __BaseSettingFlame(ttk.LabelFrame):
+class _BaseSettingFlame(ttk.LabelFrame):
     # ----------------------------------
     # 初期化
     def __init__(self, master: ttk.LabelFrame):
@@ -80,7 +80,7 @@ class __BaseSettingFlame(ttk.LabelFrame):
 
 # ----------------------------------
 # タイプ設定フレーム
-class __TypeSettingFrame(ttk.LabelFrame):
+class _TypeSettingFrame(ttk.LabelFrame):
     # ----------------------------------
     # 初期化
     def __init__(self, master: ttk.LabelFrame, type_name: str):
@@ -198,14 +198,14 @@ class SchedulerApp(tk.Tk):
         self.base_frame = ttk.LabelFrame(self, text="基本設定")
         self.base_frame.pack(padx=10, pady=10, fill="both", expand=True)
         # 基本設定
-        self.base_setting_frame = __BaseSettingFlame(self.base_frame)
+        self.base_setting_frame = _BaseSettingFlame(self.base_frame)
         self.base_setting_frame.grid(row=0, column=0, padx=10, pady=10)
 
         # --- タイプ設定フレーム ---
         self.type_frame = ttk.LabelFrame(self, text="タイプ設定")
         self.type_frame.pack(padx=10, pady=10, fill="both", expand=True)
         # タイプ設定を保持する配列
-        self.type_setting_frames: list[__TypeSettingFrame] = []
+        self.type_setting_frames: list[_TypeSettingFrame] = []
         # タイプ増減ボタン
         type_btn_frame = ttk.Frame(self.type_frame)
         type_btn_frame.grid(row=0, column=0, padx=2)
@@ -254,7 +254,7 @@ class SchedulerApp(tk.Tk):
     def __add_type(self):
         number = len(self.type_setting_frames)
         if number < 8:
-            frame = __TypeSettingFrame(self.type_frame, f"タイプ {number+1}")
+            frame = _TypeSettingFrame(self.type_frame, f"タイプ {number+1}")
             frame.grid(row=1, column=number, padx=10, pady=10)
             self.type_setting_frames.append(frame)
             # 全タイプメンバー増減コールバックを設定
