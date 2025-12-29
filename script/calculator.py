@@ -2,13 +2,8 @@
 # file  : calculator.py
 # author: Yuji Demura
 #
-# アサインデータを計算するメソッド
-# ※ 命名規則として以下はややこしいので注意
-# month  : 月
-# date   : 日付
-# weekday: 曜日（0-6 が 日-土）
-# night  : 当直
-# day    : 日直
+# スケジュールを計算
+# MemberStateのリストからassign.Assignのリストを埋める
 # ----------------------------------
 
 # 外部モジュール
@@ -19,10 +14,9 @@ import assign
 
 
 # ----------------------------------
+# 計算に使用するメンバー情報
 class MemberState:
     """
-    各メンバーが持っている情報をまとめたクラス
-
     idx                 : インデックス
     assigned_num        : アサイン数[ 当直, 日直 ]
     assigned_weekday_num: 平日の曜日ごとの合計アサイン数[ 日, 月, 火, 水, 木, 金, 土 ]（当直のみ）
@@ -31,10 +25,11 @@ class MemberState:
     is_last_akenasi     : 前回明けなし当直だったか
     akenasi_num         : 明けなし当直数
     is_last_shumatu     : 前回週末（金土日）担当だったか
-    month_assigned      : その月のアサイン数
     """
 
-    def __init__(self, idx: int, interbal_week_set: int, interbal_month_set: int):
+    # ----------------------------------
+    # 初期化
+    def __init__(self, idx: int, interbal_week: int, interbal_month: int):
         self.idx = idx
         self.assigned_num = [0, 0]
         self.assigned_weekday_num = [0, 0, 0, 0, 0, 0, 0]
@@ -43,10 +38,10 @@ class MemberState:
         self.is_last_akenasi = False
         self.akenasi_num = 0
         self.is_last_shumatu = False
-        self.month_assigned = 0
-        self.__interbal_week_set = interbal_week_set
-        self.__interbal_month_set = interbal_month_set
+        self.__interbal_week = interbal_week
+        self.__interbal_month = interbal_month
 
+    # ----------------------------------
     # 入力された曜日と現在最小アサインの曜日の差を計算
     def diff_assigned_weekday(self, weekday: int) -> int:
         min_assigned_weekday = 999
@@ -55,12 +50,12 @@ class MemberState:
                 min_assigned_weekday = assigned
         return self.assigned_weekday_num[weekday] - min_assigned_weekday
 
+    # ----------------------------------
     # 当直にアサインされた
     def add_assign_night(self, weekday: int, is_akenasi: bool):
-        self.interbal_week = self.__interbal_week_set
+        self.interbal_week = self.__interbal_week
         self.assigned_num[0] += 1
         self.assigned_weekday_num[weekday] += 1
-        self.month_assigned += 1
         # 明けなしかどうかで処理分岐
         if is_akenasi:
             self.is_last_akenasi = True
@@ -73,22 +68,19 @@ class MemberState:
         else:
             self.is_last_shumatu = False
 
+    # ----------------------------------
     # 日直にアサインされた
     def add_assign_day(self, weekday: int):
-        self.interbal_week = self.__interbal_week_set
-        self.interbal_month = self.__interbal_month_set
+        self.interbal_week = self.__interbal_week
+        self.interbal_month = self.__interbal_month
         self.assigned_num[1] += 1
         self.assigned_weekday_num[weekday] += 1
-        self.month_assigned += 1
 
+    # ----------------------------------
     # インターバルの更新
     def update_interbal(self):
         self.interbal_week -= 1
         self.interbal_month -= 1
-
-    # 月のアサイン数をリセット
-    def reset_month_assigned(self):
-        self.month_assigned = 0
 
 
 # ----------------------------------
@@ -120,16 +112,7 @@ def calc_with_sequential_filling(
         member_idx += 1
 
     # ------------------メインループ（日付 i で回す）
-    temp_month = -1
     for i, info in enumerate(infos):
-
-        # 月が変わった場合
-        if temp_month != info.get_month():
-            # メンバーでループ
-            for state in member_states:
-                state.reset_month_assigned()
-            # 更新
-            temp_month = info.get_month()
 
         # この日が明けなし当直に該当するか
         is_akenasi_night = False
@@ -166,10 +149,6 @@ def calc_with_sequential_filling(
             # インターバルチェック
             test = (interbal_week_set - state.interbal_week) - 7
             if state.interbal_week > 0 or test == 0:
-                continue
-
-            # 月に4回以上入らないように
-            if state.month_assigned >= 3:
                 continue
 
             # 週末チェック
@@ -269,10 +248,6 @@ def calc_with_sequential_filling(
                 # インターバルチェック
                 test = (interbal_week_set - state.interbal_week) - 7
                 if state.interbal_week > 0 or state.interbal_month > 0 or test == 0:
-                    continue
-
-                # 月に4回以上入らないように
-                if state.month_assigned >= 3:
                     continue
 
                 # 最も日直のアサイン数の少ない人をぶちこむ
