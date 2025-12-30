@@ -25,8 +25,8 @@ class MemberState:
     def __init__(
         self,
         label: str,
+        type_label: str,
         idx: int,
-        type_idx: int,
         min_assign: int,
         min_day_assign: int,
         is_allow_night: bool,
@@ -35,8 +35,8 @@ class MemberState:
     ):
         # メンバー情報
         self.label = label
+        self.type_label = type_label
         self.idx = idx
-        self.type_idx = type_idx
         self.min_assign = min_assign
         self.min_day_assign = min_day_assign
         self.is_allow_night = is_allow_night

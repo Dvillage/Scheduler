@@ -258,7 +258,7 @@ class SchedulerApp(tk.Tk):
 
         # 初回更新
         self.__load()
-        self.__update_member_list()
+        self.__update_member_view()
 
     # ----------------------------------
     # タイプ追加
@@ -270,11 +270,11 @@ class SchedulerApp(tk.Tk):
             self.type_setting_frames.append(frame)
             # 全タイプメンバー増減コールバックを設定
             frame.member_count.trace_add(
-                "write", lambda *args: self.__update_member_list()
+                "write", lambda *args: self.__update_member_view()
             )
-            frame.label.trace_add("write", lambda *args: self.__update_member_list())
+            frame.label.trace_add("write", lambda *args: self.__update_member_view())
             # メンバー更新
-            self.__update_member_list()
+            self.__update_member_view()
 
     # ----------------------------------
     # タイプ削除
@@ -284,7 +284,7 @@ class SchedulerApp(tk.Tk):
             frame = self.type_setting_frames.pop()
             frame.destroy()
             # メンバー更新
-            self.__update_member_list()
+            self.__update_member_view()
 
     # ----------------------------------
     # エクセル方式ラベル計算
@@ -298,9 +298,9 @@ class SchedulerApp(tk.Tk):
         return label
 
     # ----------------------------------
-    # メンバーリストを更新
-    def __update_member_list(self):
-        members = []
+    # メンバービューを更新
+    def __update_member_view(self):
+        member_names = []
         whole_index = 0
 
         for frame in self.type_setting_frames:
@@ -316,14 +316,14 @@ class SchedulerApp(tk.Tk):
                 alphabet = self.__index_to_alphabet(whole_index)
                 label = frame.label.get()
                 if label:
-                    members.append(f"{alphabet} [{label}]")
+                    member_names.append(f"{alphabet} [{label}]")
                 else:
-                    members.append(alphabet)
+                    member_names.append(alphabet)
                 whole_index += 1
 
         # Listbox 更新
         self.member_label_listbox.delete(0, tk.END)
-        for name in members:
+        for name in member_names:
             self.member_label_listbox.insert(tk.END, name)
 
     # ----------------------------------
@@ -440,7 +440,6 @@ class SchedulerApp(tk.Tk):
         start_year = self.base_setting_frame.start_year.get()
         start_month = self.base_setting_frame.start_month.get()
         duration_month = self.base_setting_frame.duration_month.get()
-        member_label_list = list(self.member_label_listbox.get(0, tk.END))
 
         # 失敗しても10000回まで試行する
         for trynum in range(10000):
@@ -459,9 +458,9 @@ class SchedulerApp(tk.Tk):
             for frame in self.type_setting_frames:
                 for _ in range(frame.member_count.get()):
                     member_state = member_data.MemberState(
-                        member_label_list[member_idx],
+                        self.__index_to_alphabet(member_idx),
+                        frame.label.get(),
                         member_idx,
-                        type_idx,
                         frame.min_assign.get(),
                         frame.min_day_assign.get(),
                         frame.is_allow_night.get(),

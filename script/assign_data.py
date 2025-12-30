@@ -320,7 +320,7 @@ def create_output_data(
         # チェック結果出力
         rows.append(
             [
-                member.label,
+                member.label + (f" [{member.type_label}]" if member.type_label else ""),
                 str(assign_weekday_num[0]),
                 str(assign_weekday_num[1]),
                 str(assign_weekday_num[2]),
