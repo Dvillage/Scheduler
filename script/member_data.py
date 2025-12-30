@@ -10,14 +10,14 @@
 # 計算に使用するメンバー情報
 class MemberState:
     """
+    label               : 名前
+    type_label          : タイプ名
     idx                 : 識別インデックス（ユニークなら連番でなくても動作）
-    assigned_num        : アサイン数[ 当直, 日直 ]
-    assigned_weekday_num: 平日の曜日ごとの合計アサイン数[ 日, 月, 火, 水, 木, 金, 土 ]（当直のみ）
-    interbal_week       : 1週間いないのアサイン数制限（当直と日直両方）
-    interbal_month      : 1月以内のアサイン数制限（日直のみ）
-    is_last_akenasi     : 前回明けなし当直だったか
-    akenasi_num         : 明けなし当直数
-    is_last_shumatu     : 前回週末（金土日）担当だったか
+    min_assign          : 最小アサイン間隔
+    min_day_assign      : 最小日直アサイン間隔
+    is_allow_night      : 当直アサイン可能
+    is_allow_firstday   : 2連休初日当直可
+    is_prefer_firstday  : 2連休初日当直推奨
     """
 
     # ----------------------------------
