@@ -53,7 +53,6 @@ class _BaseSettingFlame(ttk.LabelFrame):
             textvariable=self.start_year,
             width=10,
             state="readonly",
-            takefocus=False,
         ).grid(row=0, column=1)
 
         # 開始月
@@ -67,7 +66,6 @@ class _BaseSettingFlame(ttk.LabelFrame):
             textvariable=self.start_month,
             width=10,
             state="readonly",
-            takefocus=False,
         ).grid(row=1, column=1)
 
         # 期間
@@ -81,7 +79,6 @@ class _BaseSettingFlame(ttk.LabelFrame):
             textvariable=self.duration_month,
             width=10,
             state="readonly",
-            takefocus=False,
         ).grid(row=2, column=1)
 
 
@@ -113,7 +110,6 @@ class _TypeSettingFrame(ttk.LabelFrame):
             textvariable=self.member_count,
             width=8,
             state="readonly",
-            takefocus=False,
         )
         self.en_member_count.grid(row=__row, column=1)
         __row += 1
@@ -129,7 +125,6 @@ class _TypeSettingFrame(ttk.LabelFrame):
             textvariable=self.min_assign,
             width=8,
             state="readonly",
-            takefocus=False,
         ).grid(row=__row, column=1)
         __row += 1
 
@@ -144,7 +139,6 @@ class _TypeSettingFrame(ttk.LabelFrame):
             textvariable=self.min_day_assign,
             width=8,
             state="readonly",
-            takefocus=False,
         ).grid(row=__row, column=1)
         __row += 1
 
