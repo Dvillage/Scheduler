@@ -19,30 +19,21 @@ import member_data
 def calc_core(
     assign_list: list[assign_data.Assign], member_list: list[member_data.MemberState]
 ) -> bool:
-    """
-    条件を満たすように逐次的にスケジュールを埋めていく方法です
-    条件を満たせなくなった場合はそこで計算を諦めます
-    [絶対条件]
-    ・すべての日に当直が1人必要
-    ・すべての休日に日直が1人必要（平日は必要なし）
-    ・x日以内の日直シフトは1回まで
-    ・シフトはx日以上空けて設定する
-    [できれば条件]
-    ・全員のアサイン数の差は1以内にする
-    ・入っている曜日の最大値と最小値の差は1以内にする（日直は例外）
-    """
     result = True
 
-    # ------------------メインループ（日付 i で回す）
-    for i, assign in enumerate(assign_list):
-        # 当直の計算
+    # メインループ（日付で回す）
+    for assign in assign_list:
+        # 当直の計算 ------------------
         result = _calc_core_night(assign, member_list)
         if result == False:
             break
 
-        # 日直の計算
+        # 日直の計算 ------------------
+        result = _calc_core_day(assign, member_list)
+        if result == False:
+            break
 
-        # ------------------インターバル情報更新
+        # インターバル情報更新 ------------------
         for member in member_list:
             member.update_interbal()
 
@@ -63,7 +54,7 @@ def _calc_core_night(
     # 比較用変数初期化
     min_assigned_sum = 999  # 第一比較
     min_diff_assigned_weekday = 999  # 第二比較
-    min_assigned = 999  # 第三比較
+    min_assigned_night = 999  # 第三比較
     predicted_assign_idx = -1
 
     # メンバーでループ
@@ -90,7 +81,7 @@ def _calc_core_night(
             if member.is_last_akenasi:
                 handicap_strong += 1  # 連続明けなしは苦痛なのでかなり免除
 
-        # 2連休初日優先メンバーであれば、ある程度優先（かわいそうに）
+        # 2連休初日優先メンバーであれば、ある程度（度合いは適当）優先（かわいそうに）
         if assign.is_firstday() and member.is_prefer_firstday:
             handicap_weak -= 3
 
@@ -99,25 +90,25 @@ def _calc_core_night(
         diff_assigned_weekday = (
             member.diff_assigned_weekday(assign.get_weekday()) + handicap_weak
         )
-        assigned = member.assigned_num[0]
+        assigned_night = member.assigned_num[0]
 
         # 当直と日直のアサイン合計値が少ない人をぶちこむ
         if assigned_sum < min_assigned_sum:
-            min_assigned = assigned
+            min_assigned_night = assigned_night
             min_assigned_sum = assigned_sum
             min_diff_assigned_weekday = diff_assigned_weekday
             predicted_assign_idx = member.idx
         # 同じ条件の人がいた場合は曜日の均等性で勝負
         elif assigned_sum == min_assigned_sum:
             if diff_assigned_weekday < min_diff_assigned_weekday:
-                min_assigned = assigned
+                min_assigned_night = assigned_night
                 min_assigned_sum = assigned_sum
                 min_diff_assigned_weekday = diff_assigned_weekday
                 predicted_assign_idx = member.idx
             # さらに同じ条件の人がいた場合は最も当直のアサイン数が少ない人をぶちこむ
             elif diff_assigned_weekday == min_diff_assigned_weekday:
-                if assigned < min_assigned:
-                    min_assigned = assigned
+                if assigned_night < min_assigned_night:
+                    min_assigned_night = assigned_night
                     min_assigned_sum = assigned_sum
                     min_diff_assigned_weekday = diff_assigned_weekday
                     predicted_assign_idx = member.idx
@@ -139,6 +130,82 @@ def _calc_core_night(
         if member.idx == predicted_assign_idx:
             member.add_assign_night(assign.get_weekday(), assign.is_akenashi())
             assign.set_assign_night(member.label)
+            break
+
+    # 成功
+    return True
+
+
+# ----------------------------------
+# ある日の日直を決める
+def _calc_core_day(
+    assign: assign_data.Assign, member_list: list[member_data.MemberState]
+) -> bool:
+    # 日直が必要なのは休日のみ
+    if not assign.is_holiday():
+        return True
+
+    # ランダム性を持たせるため並べ替え（リスト順で損する人が出ないように）
+    shuffled_member_list = member_list.copy()
+    random.shuffle(shuffled_member_list)
+
+    # 比較用変数初期化
+    min_assigned_sum = 999  # 第一比較
+    min_assigned_day = 999  # 第二比較
+    min_diff_assigned_weekday = 999  # 第三比較
+    predicted_assign_idx = -1
+
+    # メンバーでループ
+    for member in shuffled_member_list:
+        # インターバルチェック
+        if member.interbal_assign > 0:
+            continue
+        if member.interbal_day_assign > 0:
+            continue
+
+        # 判定に用いる指標を計算
+        assigned_sum = member.assigned_num[0] + member.assigned_num[1]
+        assigned_day = member.assigned_num[1]
+        diff_assigned_weekday = member.diff_assigned_weekday(assign.get_weekday())
+
+        # 当直と日直のアサイン合計値が少ない人をぶちこむ
+        if assigned_sum < min_assigned_sum:
+            min_assigned_day = assigned_day
+            min_assigned_sum = assigned_sum
+            min_diff_assigned_weekday = diff_assigned_weekday
+            predicted_assign_idx = member.idx
+        # 同じ条件の人がいた場合は最も日直のアサイン数が少ない人をぶちこむ
+        elif assigned_sum == min_assigned_sum:
+            if assigned_day < min_assigned_day:
+                min_assigned_day = assigned_day
+                min_assigned_sum = assigned_sum
+                min_diff_assigned_weekday = diff_assigned_weekday
+                predicted_assign_idx = member.idx
+            # さらに同じ条件の人がいた場合は曜日の均等性で勝負
+            elif assigned_day == min_assigned_day:
+                if diff_assigned_weekday < min_diff_assigned_weekday:
+                    min_assigned_day = assigned_day
+                    min_assigned_sum = assigned_sum
+                    min_diff_assigned_weekday = diff_assigned_weekday
+                    predicted_assign_idx = member.idx
+
+    # アサインできる人がいなかったら強制終了
+    if predicted_assign_idx < 0:
+        print(
+            "[info] 条件を満たす人を日直にアサインできませんでした（",
+            str(assign.get_year()),
+            "/",
+            str(assign.get_month()),
+            "/",
+            str(assign.get_date()) + " ）",
+        )
+        return False
+
+    # アサインが決定したので各種値更新
+    for member in member_list:
+        if member.idx == predicted_assign_idx:
+            member.add_assign_day(assign.get_weekday())
+            assign.set_assign_day(member.label)
             break
 
     # 成功
