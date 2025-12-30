@@ -13,6 +13,9 @@
 # 外部モジュール
 import calendar
 
+# 内部モジュール
+import member_data
+
 
 # ----------------------------------
 # ある一日のアサイン情報
@@ -134,305 +137,203 @@ def create_calendar(
 
 
 # ----------------------------------
-def output_assign_csv(infos: list[Assign], members: list[str], filename: str):
-    """
-    計算結果をcsvとして出力します
-    同時に問題がありそうなシフトにはワーニングを出します
-    """
-    # ディレクトリがなければ作成
-    dirpath = os.path.dirname(filename)
-    if dirpath and not os.path.exists(dirpath):
-        os.makedirs(dirpath, exist_ok=True)
+# 計算結果を集計して出力用データに変換
+def create_output_data(
+    assign_list: list[Assign], member_list: list[member_data.MemberState]
+) -> list[list[str]]:
+    # 変数の初期化
+    rows: list[list[str]] = []
+    is_dirty = False
+    cur_month = 0
+    row_date = ["", "", "", "", "", "", "", ""]
+    row_night = ["当直", "", "", "", "", "", "", ""]
+    row_day = ["日直", "", "", "", "", "", "", ""]
 
-    # utf-8でcsv出力
-    with open(filename, "w", encoding="utf_8_sig") as output_file:
-        # csv.writerを生成
-        writer = csv.writer(output_file, lineterminator="\n")
-
-        # 変数の初期化
-        is_dirty = False
-        cur_month = 0
-        output_row_date = ["", "", "", "", "", "", "", ""]
-        output_row_night = ["当直", "", "", "", "", "", "", ""]
-        output_row_day = ["日直", "", "", "", "", "", "", ""]
-
-        # 日ごとにループ
-        for info in infos:
-            # 新しい月だった場合は新しいカレンダーを作ってバッファ初期化
-            if info.get_month() != cur_month:
-                # 記入中の配列に変更があった場合は残りを出力
-                if is_dirty:
-                    writer.writerow(output_row_date)
-                    writer.writerow(output_row_day)
-                    writer.writerow(output_row_night)
-                    is_dirty = False
-                # 月情報の更新
-                writer.writerow([])
-                writer.writerow(
-                    [
-                        str(info.get_year())
-                        + "年 "
-                        + str(info.get_month())
-                        + "月のカレンダー"
-                    ]
-                )
-                writer.writerow(["", "日", "月", "火", "水", "木", "金", "土"])
-                cur_month = info.get_month()
-                # 最初の一週間の情報を空白でリセット
-                for i in range(7):
-                    output_row_date[i + 1] = ""
-                    output_row_night[i + 1] = ""
-                    output_row_day[i + 1] = ""
-
-            # シフトの値を記入
-            output_row_date[info.get_weekday() + 1] = str(info.get_date())
-            output_row_night[info.get_weekday() + 1] = info.get_assign_night()
-            output_row_day[info.get_weekday() + 1] = info.get_assign_day()
-            is_dirty = True
-            # 日曜日まで来たら出力して次の週の情報を空白でリセット
-            if info.get_weekday() == 6:
-                writer.writerow(output_row_date)
-                writer.writerow(output_row_day)
-                writer.writerow(output_row_night)
+    # 日ごとにループ
+    for assign in assign_list:
+        # 新しい月だった場合は新しいカレンダーを作ってバッファ初期化
+        if assign.get_month() != cur_month:
+            # 記入中の配列に変更があった場合は残りを出力
+            if is_dirty:
+                rows.append(row_date.copy())
+                rows.append(row_day.copy())
+                rows.append(row_night.copy())
                 is_dirty = False
-                for i in range(7):
-                    output_row_date[i + 1] = ""
-                    output_row_night[i + 1] = ""
-                    output_row_day[i + 1] = ""
+            # 月情報の更新
+            rows.append([])
+            rows.append(
+                [
+                    str(assign.get_year())
+                    + "年 "
+                    + str(assign.get_month())
+                    + "月のカレンダー"
+                ]
+            )
+            rows.append(["", "日", "月", "火", "水", "木", "金", "土"])
+            cur_month = assign.get_month()
+            # 最初の一週間の情報を空白でリセット
+            for i in range(7):
+                row_date[i + 1] = ""
+                row_night[i + 1] = ""
+                row_day[i + 1] = ""
 
-        # ループを抜けた後に記入中の配列に変更があった場合は残りを出力
-        if is_dirty:
-            writer.writerow(output_row_date)
-            writer.writerow(output_row_day)
-            writer.writerow(output_row_night)
+        # シフトの値を記入
+        row_date[assign.get_weekday() + 1] = str(assign.get_date())
+        row_night[assign.get_weekday() + 1] = assign.get_assign_night()
+        row_day[assign.get_weekday() + 1] = assign.get_assign_day()
+        is_dirty = True
+        # 日曜日まで来たら出力して次の週の情報を空白でリセット
+        if assign.get_weekday() == 6:
+            rows.append(row_date.copy())
+            rows.append(row_day.copy())
+            rows.append(row_night.copy())
             is_dirty = False
+            for i in range(7):
+                row_date[i + 1] = ""
+                row_night[i + 1] = ""
+                row_day[i + 1] = ""
 
-        # 作ったデータが適切か確認してみる + チェック結果出力
-        writer.writerow([])
-        writer.writerow(["まとめリスト"])
-        writer.writerow(
+    # ループを抜けた後に記入中の配列に変更があった場合は残りを出力
+    if is_dirty:
+        rows.append(row_date.copy())
+        rows.append(row_day.copy())
+        rows.append(row_night.copy())
+        is_dirty = False
+
+    # 作ったデータが適切か確認してみる + チェック結果出力
+    rows.append([])
+    rows.append(["まとめリスト"])
+    rows.append(
+        [
+            "",
+            "日",
+            "月",
+            "火",
+            "水",
+            "木",
+            "金",
+            "土",
+            "日直数",
+            "当直数",
+            "明けなし当直数",
+            "日直+当直+明けなし当直",
+        ]
+    )
+
+    # メンバーごとにまとめを作る
+    for member in member_list:
+        assign_night_num = 0
+        assign_day_num = 0
+        assign_weekday_num = [0, 0, 0, 0, 0, 0, 0]
+        is_last_akenasi = False
+        akenasi_num = 0
+        is_last_shumatu = False
+        last_assigned_weekday = -1
+
+        # 全日付でループ
+        for i, assign in enumerate(assign_list):
+            # 当直が入っていた
+            if assign.get_assign_night() == member.label:
+                # 明けなし当直チェック
+                is_akenasi_night = True
+                if i + 1 < len(assign_list):
+                    if assign_list[i + 1].is_holiday():
+                        is_akenasi_night = True
+                    else:
+                        is_akenasi_night = False
+                if is_akenasi_night:
+                    if is_last_akenasi:
+                        print(
+                            "[Warning]",
+                            member.label,
+                            "さんが",
+                            str(assign.get_year()),
+                            "/",
+                            str(assign.get_month()),
+                            "/",
+                            str(assign.get_date()),
+                            "に明けなし当直が連続で入っている可能性があります",
+                        )
+                    is_last_akenasi = True
+                    akenasi_num += 1
+                else:
+                    is_last_akenasi = False
+                # 週末チェック
+                if (
+                    assign.get_weekday() == 0
+                    or assign.get_weekday() == 5
+                    or assign.get_weekday() == 6
+                ):
+                    if is_last_shumatu:
+                        print(
+                            "[Warning]",
+                            member.label,
+                            "さんが",
+                            str(assign.get_year()),
+                            "/",
+                            str(assign.get_month()),
+                            "/",
+                            str(assign.get_date()),
+                            "に週末勤務が連続で入っています",
+                        )
+                    is_last_shumatu = True
+                else:
+                    is_last_shumatu = False
+                # 連続曜日チェック
+                if last_assigned_weekday == assign.get_weekday():
+                    print(
+                        "[Warning]",
+                        member.label,
+                        "さんが",
+                        str(assign.get_year()),
+                        "/",
+                        str(assign.get_month()),
+                        "/",
+                        str(assign.get_date()),
+                        "で同じ曜日に2回連続で入っています",
+                    )
+                last_assigned_weekday = assign.get_weekday()
+                # ステ更新
+                assign_night_num += 1
+                assign_weekday_num[assign.get_weekday()] += 1
+
+            # 日直が入っていた
+            if assign.get_assign_day() == member.label:
+                # 連続曜日チェック
+                if last_assigned_weekday == assign.get_weekday():
+                    print(
+                        "[Warning]",
+                        member.label,
+                        "さんが",
+                        str(assign.get_year()),
+                        "/",
+                        str(assign.get_month()),
+                        "/",
+                        str(assign.get_date()),
+                        "で同じ曜日に2回連続で入っています",
+                    )
+                last_assigned_weekday = assign.get_weekday()
+                # ステ更新
+                assign_day_num += 1
+                assign_weekday_num[assign.get_weekday()] += 1
+
+        # チェック結果出力
+        rows.append(
             [
-                "",
-                "日",
-                "月",
-                "火",
-                "水",
-                "木",
-                "金",
-                "土",
-                "日直数",
-                "当直数",
-                "明けなし当直数",
-                "日直+当直+明けなし当直",
+                member.label,
+                str(assign_weekday_num[0]),
+                str(assign_weekday_num[1]),
+                str(assign_weekday_num[2]),
+                str(assign_weekday_num[3]),
+                str(assign_weekday_num[4]),
+                str(assign_weekday_num[5]),
+                str(assign_weekday_num[6]),
+                str(assign_day_num),
+                str(assign_night_num),
+                str(akenasi_num),
+                str(assign_day_num + assign_night_num + akenasi_num),
             ]
         )
 
-        # メンバーごとにまとめを作る
-        for member in members:
-            assign_night_num = 0
-            assign_day_num = 0
-            assign_weekday_num = [0, 0, 0, 0, 0, 0, 0]
-            interbal_week = 0
-            interbal_month = 0
-            is_last_akenasi = False
-            akenasi_num = 0
-            is_last_shumatu = False
-            month_assigned = 0
-            last_assigned_weekday = -1
-
-            # 全日付でループ
-            temp_month = -1
-            for i, info in enumerate(infos):
-
-                # 月が変わった場合
-                if temp_month != info.get_month():
-                    if temp_month > 0 and month_assigned < 2:
-                        print(
-                            "[Warning]",
-                            member,
-                            "さんの",
-                            str(temp_month),
-                            "月の勤務数が2回未満です",
-                        )
-                    # 更新
-                    month_assigned = 0
-                    temp_month = info.get_month()
-
-                # 当直が入っていた
-                if info.get_assign_night() == member:
-                    # インターバルチェック
-                    if interbal_week > 0:
-                        print(
-                            "[Warning]",
-                            member,
-                            "さんが",
-                            str(info.get_year()),
-                            "/",
-                            str(info.get_month()),
-                            "/",
-                            str(info.get_date()),
-                            "で6日以内に2回勤務が入っています",
-                        )
-                    # 明けなし当直チェック
-                    is_akenasi_night = True
-                    if i + 1 < len(infos):
-                        if infos[i + 1].is_holiday():
-                            is_akenasi_night = True
-                        else:
-                            is_akenasi_night = False
-                    if is_akenasi_night:
-                        if is_last_akenasi:
-                            print(
-                                "[Warning]",
-                                member,
-                                "さんが",
-                                str(info.get_year()),
-                                "/",
-                                str(info.get_month()),
-                                "/",
-                                str(info.get_date()),
-                                "に明けなし当直が連続で入っている可能性があります",
-                            )
-                        is_last_akenasi = True
-                        akenasi_num += 1
-                    else:
-                        is_last_akenasi = False
-                    # 週末チェック
-                    if (
-                        info.get_weekday() == 0
-                        or info.get_weekday() == 5
-                        or info.get_weekday() == 6
-                    ):
-                        if is_last_shumatu:
-                            print(
-                                "[Warning]",
-                                member,
-                                "さんが",
-                                str(info.get_year()),
-                                "/",
-                                str(info.get_month()),
-                                "/",
-                                str(info.get_date()),
-                                "に週末勤務が連続で入っています",
-                            )
-                        is_last_shumatu = True
-                    else:
-                        is_last_shumatu = False
-                    # 月間チェック
-                    if month_assigned >= 3:
-                        print(
-                            "[Warning]",
-                            member,
-                            "さんが",
-                            str(info.get_year()),
-                            "/",
-                            str(info.get_month()),
-                            "/",
-                            str(info.get_date()),
-                            "で月4回目の勤務が入っています",
-                        )
-                    # 連続曜日チェック
-                    if last_assigned_weekday == info.get_weekday():
-                        print(
-                            "[Warning]",
-                            member,
-                            "さんが",
-                            str(info.get_year()),
-                            "/",
-                            str(info.get_month()),
-                            "/",
-                            str(info.get_date()),
-                            "で同じ曜日に2回連続で入っています",
-                        )
-                    last_assigned_weekday = info.get_weekday()
-                    # ステ更新
-                    assign_night_num += 1
-                    assign_weekday_num[info.get_weekday()] += 1
-                    interbal_week = 6
-                    month_assigned += 1
-
-                # 日直が入っていた
-                if info.get_assign_day() == member:
-                    # インターバルチェック
-                    if interbal_week > 0:
-                        print(
-                            "[Warning]",
-                            member,
-                            "さんが",
-                            str(info.get_year()),
-                            "/",
-                            str(info.get_month()),
-                            "/",
-                            str(info.get_date()),
-                            "で6日以内に2回勤務が入っています",
-                        )
-                    if interbal_month > 0:
-                        print(
-                            "[Warning]",
-                            member,
-                            "さんが",
-                            str(info.get_year()),
-                            "/",
-                            str(info.get_month()),
-                            "/",
-                            str(info.get_date()),
-                            "で25日以内に日直が2回入っています",
-                        )
-                    # 月間チェック
-                    if month_assigned >= 3:
-                        print(
-                            "[Warning]",
-                            member,
-                            "さんが",
-                            str(info.get_year()),
-                            "/",
-                            str(info.get_month()),
-                            "/",
-                            str(info.get_date()),
-                            "で月4回目の勤務が入っています",
-                        )
-                    # 連続曜日チェック
-                    if last_assigned_weekday == info.get_weekday():
-                        print(
-                            "[Warning]",
-                            member,
-                            "さんが",
-                            str(info.get_year()),
-                            "/",
-                            str(info.get_month()),
-                            "/",
-                            str(info.get_date()),
-                            "で同じ曜日に2回連続で入っています",
-                        )
-                    last_assigned_weekday = info.get_weekday()
-                    # ステ更新
-                    assign_day_num += 1
-                    assign_weekday_num[info.get_weekday()] += 1
-                    interbal_week = 6
-                    interbal_month = 25
-                    month_assigned += 1
-
-                # インターバル更新
-                interbal_week -= 1
-                interbal_month -= 1
-
-            # チェック結果出力
-            writer.writerow(
-                [
-                    member,
-                    str(assign_weekday_num[0]),
-                    str(assign_weekday_num[1]),
-                    str(assign_weekday_num[2]),
-                    str(assign_weekday_num[3]),
-                    str(assign_weekday_num[4]),
-                    str(assign_weekday_num[5]),
-                    str(assign_weekday_num[6]),
-                    str(assign_day_num),
-                    str(assign_night_num),
-                    str(akenasi_num),
-                    str(assign_day_num + assign_night_num + akenasi_num),
-                ]
-            )
-
-    print("[info] 計算結果を " + filename + " に出力しました")
-    return
+    # 出力
+    return rows

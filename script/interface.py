@@ -22,6 +22,7 @@ import calculator
 # 定数など
 APP_NAME = "Scheduler Tool"
 SAVE_FILE_NAME = "setting/save.csv"
+OUTPUT_FILE_NAME = "out/schedule.csv"
 BASE_PARAM0 = "開始年（~2999）"
 BASE_PARAM1 = "開始月（1~12）"
 BASE_PARAM2 = "何ヶ月分作るか（1~24）"
@@ -474,17 +475,27 @@ class SchedulerApp(tk.Tk):
             # 計算
             result = calculator.calc_core(assign_list, member_list)
             if result:
-                # 成功したら抜ける
+                # 成功したら結果を出力して抜ける
                 print(f"[info] 試行回数{trynum}回")
+                try:
+                    csv_util.safe_write_csv(
+                        OUTPUT_FILE_NAME,
+                        assign_data.create_output_data(assign_list, member_list),
+                    )
+                    messagebox.showinfo(
+                        APP_NAME,
+                        f"スケジュールを作成し{OUTPUT_FILE_NAME}に保存しました",
+                    )
+                except Exception as e:
+                    print(f"[Error] スケジュール保存中にエラー「{e}」が発生しました")
+                    messagebox.showerror(
+                        APP_NAME,
+                        f"スケジュールの保存に失敗しました\n{e}",
+                    )
                 break
 
         # メッセージボックス
-        if result:
-            messagebox.showinfo(
-                APP_NAME,
-                f"開始: {start_year}/{start_month}\n期間: {duration_month}ヶ月\nメンバー数: {member_idx}",
-            )
-        else:
+        if result == False:
             messagebox.showinfo(
                 APP_NAME,
                 "条件を満たすスケジュールを作成できませんでした\n再度試すか条件を変更してください",
