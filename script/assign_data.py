@@ -272,8 +272,9 @@ def create_output_data(
             "土",
             "日直数",
             "当直数",
+            "日直+当直",
             "明けなし当直数",
-            "日直+当直+明けなし当直",
+            "2連休初日の明けなし当直数",
         ]
     )
 
@@ -282,23 +283,17 @@ def create_output_data(
         assign_night_num = 0
         assign_day_num = 0
         assign_weekday_num = [0, 0, 0, 0, 0, 0, 0]
+        last_assigned_weekday = -1
         is_last_akenasi = False
         akenasi_num = 0
-        is_last_shumatu = False
-        last_assigned_weekday = -1
+        firstday_num = 0
 
         # 全日付でループ
-        for i, assign in enumerate(assign_list):
-            # 当直が入っていた
+        for assign in assign_list:
+            # 当直が入っていた ----------------
             if assign.get_assign_night() == member.label:
                 # 明けなし当直チェック
-                is_akenasi_night = True
-                if i + 1 < len(assign_list):
-                    if assign_list[i + 1].is_holiday():
-                        is_akenasi_night = True
-                    else:
-                        is_akenasi_night = False
-                if is_akenasi_night:
+                if assign.is_akenashi():
                     if is_last_akenasi:
                         print(
                             "[Warning]",
@@ -313,29 +308,10 @@ def create_output_data(
                         )
                     is_last_akenasi = True
                     akenasi_num += 1
+                    if assign.is_firstday():
+                        firstday_num += 1
                 else:
                     is_last_akenasi = False
-                # 週末チェック
-                if (
-                    assign.get_weekday() == 0
-                    or assign.get_weekday() == 5
-                    or assign.get_weekday() == 6
-                ):
-                    if is_last_shumatu:
-                        print(
-                            "[Warning]",
-                            member.label,
-                            "さんが",
-                            str(assign.get_year()),
-                            "/",
-                            str(assign.get_month()),
-                            "/",
-                            str(assign.get_date()),
-                            "に週末勤務が連続で入っています",
-                        )
-                    is_last_shumatu = True
-                else:
-                    is_last_shumatu = False
                 # 連続曜日チェック
                 if last_assigned_weekday == assign.get_weekday():
                     print(
@@ -354,7 +330,7 @@ def create_output_data(
                 assign_night_num += 1
                 assign_weekday_num[assign.get_weekday()] += 1
 
-            # 日直が入っていた
+            # 日直が入っていた ----------------
             if assign.get_assign_day() == member.label:
                 # 連続曜日チェック
                 if last_assigned_weekday == assign.get_weekday():
@@ -387,8 +363,9 @@ def create_output_data(
                 str(assign_weekday_num[6]),
                 str(assign_day_num),
                 str(assign_night_num),
+                str(assign_day_num + assign_night_num),
                 str(akenasi_num),
-                str(assign_day_num + assign_night_num + akenasi_num),
+                str(firstday_num),
             ]
         )
 
