@@ -44,15 +44,15 @@ def safe_write_csv(path: str, rows: list[list[str]]):
 # csvの安全な読み込み
 # CSV/TSV/セミコロン区切りやエンコーディング[SJIS UTF8 BOM有無]を自動判定
 def safe_read_csv(path: str, expected_cols: int) -> list[list[str]]:
-    read_list = __safe_read_csv(path)
-    read_list = __remove_empty_rows(read_list)
-    read_list = __normalize_rows(read_list, expected_cols)
+    read_list = _safe_read_csv(path)
+    read_list = _remove_empty_rows(read_list)
+    read_list = _normalize_rows(read_list, expected_cols)
     return read_list
 
 
 # ----------------------------------
 # csv読み込み内部処理
-def __safe_read_csv(path: str):
+def _safe_read_csv(path: str):
     # --- 1. エンコーディングを順番に試す ---
     encodings_to_try = ["cp932", "utf-8-sig", "utf-8"]
     for enc in encodings_to_try:
@@ -103,7 +103,7 @@ def __safe_read_csv(path: str):
 
 # ----------------------------------
 # 読み込んだcsvの空行を削除する関数
-def __remove_empty_rows(rows: list[list[str]]) -> list[list[str]]:
+def _remove_empty_rows(rows: list[list[str]]) -> list[list[str]]:
     cleaned = []
     for row in rows:
         # row が空、または ["", "", ...] のような行を除外
@@ -117,7 +117,7 @@ def __remove_empty_rows(rows: list[list[str]]) -> list[list[str]]:
 
 # ----------------------------------
 # 読み込んだcsvの列数を揃える関数
-def __normalize_rows(rows: list[list[str]], expected_cols: int) -> list[list[str]]:
+def _normalize_rows(rows: list[list[str]], expected_cols: int) -> list[list[str]]:
     normalized = []
     for row in rows:
         # 多すぎる列は切り捨て

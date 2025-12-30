@@ -52,6 +52,8 @@ class _BaseSettingFlame(ttk.LabelFrame):
             to=2999,
             textvariable=self.start_year,
             width=10,
+            state="readonly",
+            takefocus=False,
         ).grid(row=0, column=1)
 
         # 開始月
@@ -64,6 +66,8 @@ class _BaseSettingFlame(ttk.LabelFrame):
             to=12,
             textvariable=self.start_month,
             width=10,
+            state="readonly",
+            takefocus=False,
         ).grid(row=1, column=1)
 
         # 期間
@@ -76,6 +80,8 @@ class _BaseSettingFlame(ttk.LabelFrame):
             to=24,
             textvariable=self.duration_month,
             width=10,
+            state="readonly",
+            takefocus=False,
         ).grid(row=2, column=1)
 
 
@@ -92,7 +98,7 @@ class _TypeSettingFrame(ttk.LabelFrame):
         # タイプ名設定
         self.label = tk.StringVar(value="")
         ttk.Label(self, text=TYPE_PARAM0).grid(row=__row, column=0, sticky="w")
-        self.en_label = ttk.Entry(self, textvariable=self.label, width=8)
+        self.en_label = ttk.Entry(self, textvariable=self.label, width=10)
         self.en_label.grid(row=__row, column=1)
         __row += 1
 
@@ -106,6 +112,8 @@ class _TypeSettingFrame(ttk.LabelFrame):
             to=99,
             textvariable=self.member_count,
             width=8,
+            state="readonly",
+            takefocus=False,
         )
         self.en_member_count.grid(row=__row, column=1)
         __row += 1
@@ -120,6 +128,8 @@ class _TypeSettingFrame(ttk.LabelFrame):
             to=30,
             textvariable=self.min_assign,
             width=8,
+            state="readonly",
+            takefocus=False,
         ).grid(row=__row, column=1)
         __row += 1
 
@@ -133,6 +143,8 @@ class _TypeSettingFrame(ttk.LabelFrame):
             to=30,
             textvariable=self.min_day_assign,
             width=8,
+            state="readonly",
+            takefocus=False,
         ).grid(row=__row, column=1)
         __row += 1
 
@@ -142,7 +154,7 @@ class _TypeSettingFrame(ttk.LabelFrame):
             self, text=TYPE_PARAM4, variable=self.is_allow_night
         )
         self.cb_allow_night.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.is_allow_night.trace_add("write", lambda *args: self.__bool_check())
+        self.is_allow_night.trace_add("write", lambda *args: self.__on_bool_change())
         __row += 1
 
         # 2連休初日当直
@@ -151,7 +163,7 @@ class _TypeSettingFrame(ttk.LabelFrame):
             self, text=TYPE_PARAM5, variable=self.is_allow_firstday
         )
         self.cb_allow_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.is_allow_firstday.trace_add("write", lambda *args: self.__bool_check())
+        self.is_allow_firstday.trace_add("write", lambda *args: self.__on_bool_change())
         __row += 1
 
         # 2連休初日当直優先
@@ -160,15 +172,17 @@ class _TypeSettingFrame(ttk.LabelFrame):
             self, text=TYPE_PARAM6, variable=self.is_prefer_firstday
         )
         self.cb_prefer_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.is_prefer_firstday.trace_add("write", lambda *args: self.__bool_check())
+        self.is_prefer_firstday.trace_add(
+            "write", lambda *args: self.__on_bool_change()
+        )
         __row += 1
 
         # 初回ステート更新
-        self.__bool_check()
+        self.__on_bool_change()
 
     # ----------------------------------
-    # ステート更新
-    def __bool_check(self):
+    # ステート更新（bool）
+    def __on_bool_change(self):
         if self.is_allow_night.get():
             # 当直に入ることができる
             self.cb_allow_firstday.state(["!disabled"])
@@ -357,7 +371,7 @@ class SchedulerApp(tk.Tk):
             print(f"[Error] 設定ファイル保存中にエラー「{e}」が発生しました")
             messagebox.showerror(
                 APP_NAME,
-                "設定の保存に失敗しました",
+                f"設定の保存に失敗しました\n{e}",
             )
 
     # ----------------------------------
@@ -366,7 +380,9 @@ class SchedulerApp(tk.Tk):
         try:
             # --- ファイルが存在しない場合は正常扱いで終了 ---
             if not os.path.exists(SAVE_FILE_NAME):
-                print("[Info] 設定ファイルが存在しないためデフォルト設定で起動します")
+                print(
+                    "[Info] 保存した設定ファイルが存在しないためデフォルト設定で起動します"
+                )
                 self.__add_type()  # 最低1つはタイプがいる
                 return
             rows = csv_util.safe_read_csv(SAVE_FILE_NAME, 2)
@@ -420,7 +436,7 @@ class SchedulerApp(tk.Tk):
             self.type_setting_frames.clear()
             self.__add_type()  # 最低1つはタイプがいる
             print(f"[Error] 設定ファイル読み込み中にエラー「{e}」が発生しました")
-            messagebox.showerror(APP_NAME, "設定の読み込みに失敗しました")
+            messagebox.showerror(APP_NAME, f"設定の読み込みに失敗しました\n{e}")
 
     # ----------------------------------
     # 実行処理
