@@ -441,47 +441,51 @@ class SchedulerApp(tk.Tk):
         duration_month = self.base_setting_frame.duration_month.get()
         member_label_list = list(self.member_label_listbox.get(0, tk.END))
 
-        # カレンダー作成
-        assign_list: list[assign_data.Assign] = []
-        assign_list = assign_data.create_calendar(
-            start_year,
-            start_month,
-            duration_month,
-        )
-
-        # メンバー情報作成
-        member_list: list[member_data.MemberState] = []
-        member_idx = 0  # メンバーごとのidx
-        type_idx = 0  # タイプごとのidx
-        for frame in self.type_setting_frames:
-            for _ in range(frame.member_count.get()):
-                member_state = member_data.MemberState(
-                    member_label_list[member_idx],
-                    member_idx,
-                    type_idx,
-                    frame.min_assign.get(),
-                    frame.min_day_assign.get(),
-                    frame.is_allow_night.get(),
-                    frame.is_allow_firstday.get(),
-                    frame.is_prefer_firstday.get(),
-                )
-                member_list.append(member_state)
-                member_idx += 1
-            type_idx += 1
-
-        # 計算
-        calculator.calc_core(assign_list, member_list)
-
-        # デバッグ出力
-        for result in assign_list:
-            print(
-                f"{result.get_year()}年{result.get_month()}月{result.get_date()}日：{result.get_assign_day()}/{result.get_assign_night()}"
+        # 失敗しても10000回まで試行する
+        for trynum in range(10000):
+            # カレンダー作成
+            assign_list: list[assign_data.Assign] = []
+            assign_list = assign_data.create_calendar(
+                start_year,
+                start_month,
+                duration_month,
             )
-        for member in member_list:
-            print(f"{member.label}")
+
+            # メンバー情報作成
+            member_list: list[member_data.MemberState] = []
+            member_idx = 0  # メンバーごとのidx
+            type_idx = 0  # タイプごとのidx
+            for frame in self.type_setting_frames:
+                for _ in range(frame.member_count.get()):
+                    member_state = member_data.MemberState(
+                        member_label_list[member_idx],
+                        member_idx,
+                        type_idx,
+                        frame.min_assign.get(),
+                        frame.min_day_assign.get(),
+                        frame.is_allow_night.get(),
+                        frame.is_allow_firstday.get(),
+                        frame.is_prefer_firstday.get(),
+                    )
+                    member_list.append(member_state)
+                    member_idx += 1
+                type_idx += 1
+
+            # 計算
+            result = calculator.calc_core(assign_list, member_list)
+            if result:
+                # 成功したら抜ける
+                print(f"[info] 試行回数{trynum}回")
+                break
 
         # メッセージボックス
-        messagebox.showinfo(
-            APP_NAME,
-            f"開始: {start_year}/{start_month}\n期間: {duration_month}ヶ月\nメンバー数: {member_idx}",
-        )
+        if result:
+            messagebox.showinfo(
+                APP_NAME,
+                f"開始: {start_year}/{start_month}\n期間: {duration_month}ヶ月\nメンバー数: {member_idx}",
+            )
+        else:
+            messagebox.showinfo(
+                APP_NAME,
+                "条件を満たすスケジュールを作成できませんでした\n再度試すか条件を変更してください",
+            )

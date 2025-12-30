@@ -37,8 +37,8 @@ class MemberState:
         self.label = label
         self.idx = idx
         self.type_idx = type_idx
-        self.__min_assign = min_assign
-        self.__min_day_assign = min_day_assign
+        self.min_assign = min_assign
+        self.min_day_assign = min_day_assign
         self.is_allow_night = is_allow_night
         self.is_allow_firstday = is_allow_firstday
         self.is_prefer_firstday = is_prefer_firstday
@@ -63,27 +63,16 @@ class MemberState:
 
     # ----------------------------------
     # 当直にアサインされた
-    def add_assign_night(self, weekday: int, is_akenasi: bool):
-        self.interbal_assign = self.__min_assign
+    def add_assign_night(self, weekday: int):
+        self.interbal_assign = self.min_assign
         self.assigned_num[0] += 1
         self.assigned_weekday_num[weekday] += 1
-        # 明けなしかどうかで処理分岐
-        if is_akenasi:
-            self.is_last_akenasi = True
-            self.akenasi_num += 1
-        else:
-            self.is_last_akenasi = False
-        # 週末かどうかで処理分岐
-        if weekday == 0 or weekday == 5 or weekday == 6:
-            self.is_last_shumatu = True
-        else:
-            self.is_last_shumatu = False
 
     # ----------------------------------
     # 日直にアサインされた
     def add_assign_day(self, weekday: int):
-        self.interbal_assign = self.__min_assign
-        self.interbal_day_assign = self.__min_day_assign
+        self.interbal_assign = self.min_assign
+        self.interbal_day_assign = self.min_day_assign
         self.assigned_num[1] += 1
         self.assigned_weekday_num[weekday] += 1
 
