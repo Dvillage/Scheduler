@@ -22,6 +22,7 @@ import calculator
 # 定数など
 APP_NAME = "Scheduler Tool"
 SAVE_FILE_NAME = "setting/save.csv"
+HOLIDAY_FILE_NAME = "setting/syukujitsu.csv"
 OUTPUT_FILE_NAME = "out/schedule.csv"
 BASE_PARAM0 = "開始年（~2999）"
 BASE_PARAM1 = "開始月（1~12）"
@@ -435,20 +436,109 @@ class SchedulerApp(tk.Tk):
             messagebox.showerror(APP_NAME, f"設定の読み込みに失敗しました\n{e}")
 
     # ----------------------------------
+    # 祝日csvを変換
+    def __convert_rows_to_holidays(
+        self, rows: list[list[str]]
+    ) -> list[assign_data.Holiday]:
+        # rows は [["国民の祝日・休日月日"], ["1955/1/1"], ...] の形式
+        holiday_list: list[assign_data.Holiday] = []
+
+        for row in rows:
+            if not row:
+                continue  # 空行スキップ
+
+            text = row[0].strip()
+            if "/" not in text:
+                continue  # 説明文などをスキップ
+
+            parts = text.split("/")
+            if len(parts) != 3:
+                continue  # 不正フォーマットは無視
+
+            try:
+                year = int(parts[0])
+                month = int(parts[1])
+                date = int(parts[2])
+            except ValueError:
+                continue  # 数値変換できない場合もスキップ
+
+            holiday_list.append(assign_data.Holiday(year, month, date))
+
+        return holiday_list
+
+    # ----------------------------------
+    # 対象期間に祝日が1つも無ければ False を返す（＝警告が必要）
+    def __check_holiday_data(
+        self,
+        start_year: int,
+        start_month: int,
+        duration_month: int,
+        holidays: list[assign_data.Holiday],
+    ) -> bool:
+        # 対象期間の (year, month) を列挙
+        target_months = []
+        y, m = start_year, start_month
+        for _ in range(duration_month):
+            target_months.append((y, m))
+            m += 1
+            if m > 12:
+                m = 1
+                y += 1
+
+        # 対象期間に該当する祝日があるかチェック
+        for h in holidays:
+            if (h.year, h.month) in target_months:
+                return True  # 祝日が1つでもあれば警告不要
+
+        return False  # 1つも無い → 警告が必要
+
+    # ----------------------------------
     # 実行処理
     def __run(self):
+        # 祝日リストの読み取り
+        holiday_list: list[assign_data.Holiday] = []
+        try:
+            # --- ファイルが存在しない場合はエラー ---
+            if not os.path.exists(HOLIDAY_FILE_NAME):
+                print("[Warning] 祝日データが見つかりませんでした")
+                messagebox.showerror(
+                    APP_NAME,
+                    f"祝日データが見つかりません\n{HOLIDAY_FILE_NAME}を用意してください",
+                )
+                return
+            # 1列目だけ読めばいい
+            rows = csv_util.safe_read_csv(HOLIDAY_FILE_NAME, 1)
+            holiday_list = self.__convert_rows_to_holidays(rows)
+            print("[Info] 祝日データを正常に読み込みました")
+
+        except Exception as e:
+            self.type_setting_frames.clear()
+            self.__add_type()  # 最低1つはタイプがいる
+            print(f"[Error] 祝日データ読み込み中にエラー「{e}」が発生しました")
+            messagebox.showerror(APP_NAME, f"祝日データの読み込みに失敗しました\n{e}")
+            return
+
         start_year = self.base_setting_frame.start_year.get()
         start_month = self.base_setting_frame.start_month.get()
         duration_month = self.base_setting_frame.duration_month.get()
+
+        # 祝日リストのチェック
+        if not self.__check_holiday_data(
+            start_year, start_month, duration_month, holiday_list
+        ):
+            print(f"[Error] 祝日データが対象期間に存在しません")
+            messagebox.showerror(
+                APP_NAME,
+                f"対象期間に祝日が1つもありません\n{HOLIDAY_FILE_NAME}が古い可能性があります",
+            )
+            return
 
         # 失敗しても10000回まで試行する
         for trynum in range(10000):
             # カレンダー作成
             assign_list: list[assign_data.Assign] = []
             assign_list = assign_data.create_calendar(
-                start_year,
-                start_month,
-                duration_month,
+                start_year, start_month, duration_month, holiday_list
             )
 
             # メンバー情報作成

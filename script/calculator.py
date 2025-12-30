@@ -83,7 +83,7 @@ def _calc_core_night(
 
         # 2連休初日優先メンバーであれば、ある程度（度合いは適当）優先（かわいそうに）
         if assign.is_firstday() and member.is_prefer_firstday:
-            handicap_weak -= 3
+            handicap_weak -= 5
 
         # 判定に用いる指標を計算
         assigned_sum = member.assigned_num[0] + member.assigned_num[1] + handicap_strong

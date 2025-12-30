@@ -18,6 +18,23 @@ import member_data
 
 
 # ----------------------------------
+# 祝日を表すためのクラス
+class Holiday:
+    """
+    year    :年
+    month   :月
+    date    :日
+    """
+
+    # ----------------------------------
+    # 初期化
+    def __init__(self, year: int, month: int, date: int):
+        self.year = year
+        self.month = month
+        self.date = date
+
+
+# ----------------------------------
 # ある一日のアサイン情報
 class Assign:
     """
@@ -94,7 +111,7 @@ class Assign:
 # ----------------------------------
 # カレンダー（アサイン情報のリスト）を作成
 def create_calendar(
-    start_year: int, start_month: int, duration_month: int
+    start_year: int, start_month: int, duration_month: int, holiday_list: list[Holiday]
 ) -> list[Assign]:
     # カレンダー作成
     assign_list: list[Assign] = []
@@ -129,15 +146,15 @@ def create_calendar(
                     ):
                         is_holiday = True
 
-                    # 追加休日なら休日フラグをオンに（まだ未実装なので指摘しないで）
-                    # for holiday in holidays:
-                    #    if (
-                    #        year == holiday.year
-                    #        and month == holiday.month
-                    #        and date_info[0] == holiday.date
-                    #    ):
-                    #        is_holiday = True
-                    #        break
+                    # 祝日なら休日フラグをオンに
+                    for holiday in holiday_list:
+                        if (
+                            scan_year == holiday.year
+                            and scan_month == holiday.month
+                            and date_info[0] == holiday.date
+                        ):
+                            is_holiday = True
+                            break
 
                     # リストに追加
                     assign = Assign(

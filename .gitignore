@@ -11,3 +11,4 @@ __pycache__/
 *.py[cod]
 # セーブデータ除外
 save.csv
+syukujitsu.csv
