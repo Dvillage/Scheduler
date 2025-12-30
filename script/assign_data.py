@@ -26,6 +26,8 @@ class Assign:
     __date        : 日
     __weekday     : 曜日
     __is_holiday  : 休(祝)日か
+    __is_akenashi : 明けなし当直か（次の日が休日）
+    __is_firstday : 2連休初日か（より凶悪な明けなし当直）
     __assign_night: 当直にアサインされている人物
     __assign_day  : 日直にアサインされている人物
     """
@@ -40,6 +42,8 @@ class Assign:
         self.__date = date
         self.__weekday = weekday
         self.__is_holiday = is_holiday
+        self.__is_akenashi = False
+        self.__is_firstday = False
         self.__assign_night = "-"
         self.__assign_day = "-"
 
@@ -50,6 +54,12 @@ class Assign:
 
     def set_assign_day(self, assign_day: str):
         self.__assign_day = assign_day
+
+    def set_is_akenashi(self, is_akenashi: bool):
+        self.__is_akenashi = is_akenashi
+
+    def set_is_firstday(self, is_firstday: bool):
+        self.__is_firstday = is_firstday
 
     # ----------------------------------
     # getter
@@ -68,6 +78,12 @@ class Assign:
     def is_holiday(self) -> bool:
         return self.__is_holiday
 
+    def is_akenashi(self) -> bool:
+        return self.__is_akenashi
+
+    def is_firstday(self) -> bool:
+        return self.__is_firstday
+
     def get_assign_night(self) -> str:
         return self.__assign_night
 
@@ -81,17 +97,23 @@ def create_calendar(
     start_year: int, start_month: int, duration_month: int
 ) -> list[Assign]:
     # カレンダー作成
-    assign_list = []
+    assign_list: list[Assign] = []
     cl = calendar.Calendar()
 
-    month = start_month
-    year = start_year
-    # 月でループ
-    for _ in range(duration_month):
+    # 明けなし当直を正しく判定するために、範囲外の前後の月も読み込む
+    scan_duration = duration_month + 2
+    scan_month = start_month - 1
+    scan_year = start_year
+    if scan_month < 1:
+        scan_year -= 1
+        scan_month += 12
+
+    # step1: まずは全区間のカレンダーを読み込んでたたき台をつくる ----------------
+    for _ in range(scan_duration):
         # 月のカレンダーの取得 list[ list[ tuple[ int, int ] ] ]
         # https://docs.python.org/ja/3/library/calendar.html より
         # year 年 month 月の週のリストを返します。週は7つの日付の数字と曜日を表す数字のタプルからなるリストです。
-        month_info = cl.monthdays2calendar(year, month)
+        month_info = cl.monthdays2calendar(scan_year, scan_month)
         for week_info in month_info:
             for date_info in week_info:
                 # 有効な日であれば追加
@@ -107,7 +129,7 @@ def create_calendar(
                     ):
                         is_holiday = True
 
-                    # 追加休日なら休日フラグをオンに
+                    # 追加休日なら休日フラグをオンに（まだ未実装なので指摘しないで）
                     # for holiday in holidays:
                     #    if (
                     #        year == holiday.year
@@ -118,22 +140,57 @@ def create_calendar(
                     #        break
 
                     # リストに追加
-                    info = Assign(
-                        year,
-                        month,
+                    assign = Assign(
+                        scan_year,
+                        scan_month,
                         date_info[0],
                         weekday_idx_start_from_sunday,
                         is_holiday,
                     )
-                    assign_list.append(info)
+                    assign_list.append(assign)
 
         # 月のインクリメント
-        month += 1
-        if month > 12:
-            year += 1
-            month = 1
+        scan_month += 1
+        if scan_month > 12:
+            scan_year += 1
+            scan_month = 1
 
-    return assign_list
+    # step2: 前後の日を使用して判定を行い、本来の範囲外の要素を除外したリストを返す ----------------
+    n = len(assign_list)
+    # 明けなしと2連休初日判定
+    for i, assign in enumerate(assign_list):
+        kyou_is_yasumi = assign.is_holiday()
+        next_is_yasumi = i + 1 < n and assign_list[i + 1].is_holiday()
+        prev_is_heijitsu = i > 0 and not assign_list[i - 1].is_holiday()
+        next2_is_heijitsu = i + 2 < n and not assign_list[i + 2].is_holiday()
+        assign.set_is_akenashi(
+            # 明日が休みであれば明けなしである
+            next_is_yasumi
+        )
+        assign.set_is_firstday(
+            # 昨日平日、今日休み、明日休み、明後日平日、が2連休初日の条件
+            prev_is_heijitsu
+            and kyou_is_yasumi
+            and next_is_yasumi
+            and next2_is_heijitsu
+        )
+
+    # 本来の期間だけに絞り込む
+    filtered: list[Assign] = []
+    cur_year = start_year
+    cur_month = start_month
+    valid_months = []
+    for _ in range(duration_month):
+        valid_months.append((cur_year, cur_month))
+        cur_month += 1
+        if cur_month > 12:
+            cur_month = 1
+            cur_year += 1
+    for assign in assign_list:
+        if (assign.get_year(), assign.get_month()) in valid_months:
+            filtered.append(assign)
+
+    return filtered
 
 
 # ----------------------------------

@@ -48,9 +48,8 @@ class MemberState:
         self.assigned_weekday_num = [0, 0, 0, 0, 0, 0, 0]
         self.interbal_assign = -999
         self.interbal_day_assign = -999
-        self.is_last_akenasi = False
         self.akenasi_num = 0
-        self.is_last_shumatu = False
+        self.is_last_akenasi = False
 
     # ----------------------------------
     # 入力された曜日と現在最小アサインの曜日の差を計算
@@ -63,10 +62,15 @@ class MemberState:
 
     # ----------------------------------
     # 当直にアサインされた
-    def add_assign_night(self, weekday: int):
+    def add_assign_night(self, weekday: int, is_akenashi: bool):
         self.interbal_assign = self.min_assign
         self.assigned_num[0] += 1
         self.assigned_weekday_num[weekday] += 1
+        if is_akenashi:
+            self.akenasi_num += 1
+            self.is_last_akenasi = True
+        else:
+            self.is_last_akenasi = False
 
     # ----------------------------------
     # 日直にアサインされた
