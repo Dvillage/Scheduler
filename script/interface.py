@@ -533,8 +533,8 @@ class SchedulerApp(tk.Tk):
             )
             return
 
-        # 失敗しても10000回まで試行する
-        for trynum in range(10000):
+        # 失敗しても1000回まで試行する
+        for trynum in range(1000):
             # カレンダー作成
             assign_list: list[assign_data.Assign] = []
             assign_list = assign_data.create_calendar(
