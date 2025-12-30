@@ -15,7 +15,8 @@ from datetime import datetime  # 今年が何年か取得
 
 # 内部モジュール
 import csv_util
-import assign
+import assign_data
+import member_data
 import calculator
 
 # 定数など
@@ -441,20 +442,20 @@ class SchedulerApp(tk.Tk):
         member_label_list = list(self.member_label_listbox.get(0, tk.END))
 
         # カレンダー作成
-        assign_list: list[assign.Assign] = []
-        assign_list = assign.create_calendar(
+        assign_list: list[assign_data.Assign] = []
+        assign_list = assign_data.create_calendar(
             start_year,
             start_month,
             duration_month,
         )
 
         # メンバー情報作成
-        member_list: list[calculator.MemberState] = []
+        member_list: list[member_data.MemberState] = []
         member_idx = 0  # メンバーごとのidx
         type_idx = 0  # タイプごとのidx
         for frame in self.type_setting_frames:
             for _ in range(frame.member_count.get()):
-                member_state = calculator.MemberState(
+                member_state = member_data.MemberState(
                     member_label_list[member_idx],
                     member_idx,
                     type_idx,
@@ -467,6 +468,9 @@ class SchedulerApp(tk.Tk):
                 member_list.append(member_state)
                 member_idx += 1
             type_idx += 1
+
+        # 計算
+        calculator.calc_core(assign_list, member_list)
 
         # デバッグ出力
         for result in assign_list:

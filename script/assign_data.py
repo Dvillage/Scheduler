@@ -1,5 +1,5 @@
 # ----------------------------------
-# file  : assign.py
+# file  : assign_data.py
 # author: Yuji Demura
 #
 # アサインリスト（カレンダー）管理
