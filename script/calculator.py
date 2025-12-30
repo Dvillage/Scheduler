@@ -58,7 +58,7 @@ def _calc_core_night(
     assign: assign_data.Assign, member_list: list[member_data.MemberState]
 ) -> bool:
     # ランダム性を持たせるため並べ替え（リスト順で損する人が出ないように）
-    shuffled_member_list = member_list
+    shuffled_member_list = member_list.copy()
     random.shuffle(shuffled_member_list)
 
     # 比較用変数初期化
@@ -69,6 +69,10 @@ def _calc_core_night(
 
     # メンバーでループ
     for member in shuffled_member_list:
+        # 当直に入ることができない人をはじく
+        if member.is_allow_night == False:
+            continue
+
         # インターバルチェック
         if member.interbal_assign > 0:
             continue

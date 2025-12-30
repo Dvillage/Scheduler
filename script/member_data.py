@@ -10,7 +10,7 @@
 # 計算に使用するメンバー情報
 class MemberState:
     """
-    idx                 : インデックス
+    idx                 : 識別インデックス（ユニークなら連番でなくても動作）
     assigned_num        : アサイン数[ 当直, 日直 ]
     assigned_weekday_num: 平日の曜日ごとの合計アサイン数[ 日, 月, 火, 水, 木, 金, 土 ]（当直のみ）
     interbal_week       : 1週間いないのアサイン数制限（当直と日直両方）

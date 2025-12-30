@@ -40,8 +40,8 @@ class Assign:
         self.__date = date
         self.__weekday = weekday
         self.__is_holiday = is_holiday
-        self.__assign_night = ""
-        self.__assign_day = ""
+        self.__assign_night = "-"
+        self.__assign_day = "-"
 
     # ----------------------------------
     # setter
