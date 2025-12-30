@@ -103,7 +103,7 @@ class _TypeSettingFrame(ttk.LabelFrame):
         __row += 1
 
         # 人数指定
-        self.member_count = tk.IntVar(value=5)
+        self.member_count = tk.IntVar(value=10)
         ttk.Label(self, text=TYPE_PARAM1).grid(row=__row, column=0, sticky="w")
         self.en_member_count = ttk.Spinbox(
             self,
@@ -565,7 +565,7 @@ class SchedulerApp(tk.Tk):
             result = calculator.calc_core(assign_list, member_list)
             if result:
                 # 成功したら結果を出力して抜ける
-                print(f"[info] 試行回数{trynum}回")
+                print(f"[info] 試行回数{trynum+1}回")
                 try:
                     csv_util.safe_write_csv(
                         OUTPUT_FILE_NAME,
