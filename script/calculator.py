@@ -79,7 +79,11 @@ def _calc_core_night(
         if assign.is_akenashi():
             handicap_weak += member.akenasi_num
             if member.is_last_akenasi:
-                handicap_strong += 1  # 連続明けなしは苦痛なのでかなり免除
+                handicap_strong += 1  # 連続明けなしは強めのハンデ追加
+
+        # 前回のアサインと同じ曜日なら強めのハンデ追加
+        if member.last_weekday == assign.get_weekday():
+            handicap_strong += 1
 
         # 2連休初日優先メンバーであれば、ある程度（度合いは適当）優先（かわいそうに）
         if assign.is_firstday() and member.is_prefer_firstday:
@@ -157,14 +161,21 @@ def _calc_core_day(
 
     # メンバーでループ
     for member in shuffled_member_list:
+        # 優先度の調整につかう（負の値ならシフトに入りやすい）
+        handicap_strong = 0
+
         # インターバルチェック
         if member.interbal_assign > 0:
             continue
         if member.interbal_day_assign > 0:
             continue
 
+        # 前回のアサインと同じ曜日なら強めのハンデ追加
+        if member.last_weekday == assign.get_weekday():
+            handicap_strong += 1
+
         # 判定に用いる指標を計算
-        assigned_sum = member.assigned_num[0] + member.assigned_num[1]
+        assigned_sum = member.assigned_num[0] + member.assigned_num[1] + handicap_strong
         assigned_day = member.assigned_num[1]
         diff_assigned_weekday = member.diff_assigned_weekday(assign.get_weekday())
 

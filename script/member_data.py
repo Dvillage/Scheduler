@@ -48,6 +48,7 @@ class MemberState:
         self.assigned_weekday_num = [0, 0, 0, 0, 0, 0, 0]
         self.interbal_assign = -999
         self.interbal_day_assign = -999
+        self.last_weekday = -1
         self.akenasi_num = 0
         self.is_last_akenasi = False
 
@@ -66,6 +67,7 @@ class MemberState:
         self.interbal_assign = self.min_assign
         self.assigned_num[0] += 1
         self.assigned_weekday_num[weekday] += 1
+        self.last_weekday = weekday
         if is_akenashi:
             self.akenasi_num += 1
             self.is_last_akenasi = True
@@ -79,6 +81,7 @@ class MemberState:
         self.interbal_day_assign = self.min_day_assign
         self.assigned_num[1] += 1
         self.assigned_weekday_num[weekday] += 1
+        self.last_weekday = weekday
 
     # ----------------------------------
     # インターバルの更新
