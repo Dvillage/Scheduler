@@ -1,19 +1,43 @@
 @echo off
 setlocal
+for /f "tokens=2 delims=:" %%C in ('chcp') do set "SCHEDULER_CODEPAGE=%%C"
+chcp 65001 >nul
+pushd "%~dp0"
 
-REM === PyInstaller ŽÀs ===
-py -m PyInstaller script/main.py --onefile --name Scheduler --icon=setting/scheduler.ico
-
-REM === dist/Scheduler ‚ª¶¬‚³‚ê‚é‚Ü‚Å‘Ò‚Âi”O‚Ì‚½‚ßj ===
-if not exist "dist" (
-    echo dist ‚ªŒ©‚Â‚©‚è‚Ü‚¹‚ñBPyInstaller ‚Ìo—Í‚ðŠm”F‚µ‚Ä‚­‚¾‚³‚¢B
-    pause
-    exit /b 1
+REM é…å¸ƒã«å¿…è¦ãªç¥æ—¥ãƒ•ã‚¡ã‚¤ãƒ«ã‚’å…ˆã«ç¢ºèªã™ã‚‹
+if not exist "setting\syukujitsu.csv" (
+    echo setting\syukujitsu.csv ãŒã‚ã‚Šã¾ã›ã‚“ã€‚èª¬æ˜Žæ›¸.txtã‚’å‚ç…§ã—ã¦ãã ã•ã„ã€‚
+    goto :error
+)
+if not exist "setting\holiday_coverage.csv" (
+    echo setting\holiday_coverage.csv ãŒã‚ã‚Šã¾ã›ã‚“ã€‚èª¬æ˜Žæ›¸.txtã‚’å‚ç…§ã—ã¦ãã ã•ã„ã€‚
+    goto :error
 )
 
-REM === setting ƒfƒBƒŒƒNƒgƒŠ‚ð dist/Scheduler/setting ‚ÉƒRƒs[ ===
-echo setting ƒfƒBƒŒƒNƒgƒŠ‚ðƒRƒs[’†...
-xcopy /E /I /Y "setting" "dist\setting"
+REM PyInstallerã®ã‚­ãƒ£ãƒƒã‚·ãƒ¥ã¨é…å¸ƒãƒ•ã‚¡ã‚¤ãƒ«ã‚’ãƒ—ãƒ­ã‚¸ã‚§ã‚¯ãƒˆå†…ã«ä½œæˆã™ã‚‹
+set "PYINSTALLER_CONFIG_DIR=%CD%uild\pyinstaller-cache"
+python -m PyInstaller script\main.py --onefile --name Scheduler --icon=setting\scheduler.ico
+if errorlevel 1 goto :error
+if not exist "dist\Scheduler.exe" goto :error
 
-echo Š®—¹‚µ‚Ü‚µ‚½B
+REM é…å¸ƒç”¨ã®åŒæ¢±ãƒ•ã‚¡ã‚¤ãƒ«ã‚’ã‚³ãƒ”ãƒ¼ã™ã‚‹
+if not exist "dist\setting" mkdir "dist\setting"
+for %%F in (syukujitsu.csv holiday_coverage.csv scheduler.ico) do (
+    copy /y "setting\%%F" "dist\setting\%%F" >nul
+    if errorlevel 1 goto :error
+)
+copy /y "èª¬æ˜Žæ›¸.txt" "dist\èª¬æ˜Žæ›¸.txt" >nul
+if errorlevel 1 goto :error
+
+echo distãƒ•ã‚©ãƒ«ãƒ€ã«é…å¸ƒãƒ•ã‚¡ã‚¤ãƒ«ã‚’ä½œæˆã—ã¾ã—ãŸã€‚
+popd
 pause
+if defined SCHEDULER_CODEPAGE chcp %SCHEDULER_CODEPAGE% >nul
+exit /b 0
+
+:error
+echo é…å¸ƒãƒ•ã‚¡ã‚¤ãƒ«ã®ä½œæˆã«å¤±æ•—ã—ã¾ã—ãŸã€‚
+popd
+pause
+if defined SCHEDULER_CODEPAGE chcp %SCHEDULER_CODEPAGE% >nul
+exit /b 1
