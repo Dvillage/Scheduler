@@ -6,11 +6,11 @@ pushd "%~dp0"
 
 REM 配布に必要な祝日ファイルを先に確認する
 if not exist "setting\syukujitsu.csv" (
-    echo setting\syukujitsu.csv がありません。説明書.txtを参照してください。
+    echo setting\syukujitsu.csv がありません。readme.mdを参照してください。
     goto :error
 )
 if not exist "setting\holiday_coverage.csv" (
-    echo setting\holiday_coverage.csv がありません。説明書.txtを参照してください。
+    echo setting\holiday_coverage.csv がありません。readme.mdを参照してください。
     goto :error
 )
 
@@ -26,7 +26,7 @@ for %%F in (syukujitsu.csv holiday_coverage.csv scheduler.ico) do (
     copy /y "setting\%%F" "dist\setting\%%F" >nul
     if errorlevel 1 goto :error
 )
-copy /y "説明書.txt" "dist\説明書.txt" >nul
+copy /y "readme.md" "dist\readme.md" >nul
 if errorlevel 1 goto :error
 
 echo distフォルダに配布ファイルを作成しました。
