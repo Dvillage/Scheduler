@@ -12,26 +12,10 @@
 
 # 外部モジュール
 import calendar
+from datetime import date, timedelta
 
 # 内部モジュール
 import member_data
-
-
-# ----------------------------------
-# 祝日を表すためのクラス
-class Holiday:
-    """
-    year    :年
-    month   :月
-    date    :日
-    """
-
-    # ----------------------------------
-    # 初期化
-    def __init__(self, year: int, month: int, date: int):
-        self.year = year
-        self.month = month
-        self.date = date
 
 
 # ----------------------------------
@@ -109,105 +93,43 @@ class Assign:
 
 
 # ----------------------------------
+# カレンダーの対象期間と、連休判定に必要な祝日の範囲
+def calendar_period(start_year: int, start_month: int, duration_month: int):
+    start = date(start_year, start_month, 1)
+    year, month = divmod(start_month + duration_month - 2, 12)
+    end_year = start_year + year
+    end_month = month + 1
+    end = date(end_year, end_month, calendar.monthrange(end_year, end_month)[1])
+    return start, end
+
+
+def holiday_period(start: date, end: date):
+    return start - timedelta(days=1), end + timedelta(days=2)
+
+
+# ----------------------------------
 # カレンダー（アサイン情報のリスト）を作成
-def create_calendar(
-    start_year: int, start_month: int, duration_month: int, holiday_list: list[Holiday]
-) -> list[Assign]:
-    # カレンダー作成
-    assign_list: list[Assign] = []
-    cl = calendar.Calendar()
+def create_calendar(start: date, end: date, holidays: frozenset[date]) -> list[Assign]:
+    def is_holiday(day):
+        return day.weekday() >= 5 or day in holidays
 
-    # 明けなし当直を正しく判定するために、範囲外の前後の月も読み込む
-    scan_duration = duration_month + 2
-    scan_month = start_month - 1
-    scan_year = start_year
-    if scan_month < 1:
-        scan_year -= 1
-        scan_month += 12
-
-    # step1: まずは全区間のカレンダーを読み込んでたたき台をつくる ----------------
-    for _ in range(scan_duration):
-        # 月のカレンダーの取得 list[ list[ tuple[ int, int ] ] ]
-        # https://docs.python.org/ja/3/library/calendar.html より
-        # year 年 month 月の週のリストを返します。週は7つの日付の数字と曜日を表す数字のタプルからなるリストです。
-        month_info = cl.monthdays2calendar(scan_year, scan_month)
-        for week_info in month_info:
-            for date_info in week_info:
-                # 有効な日であれば追加
-                if date_info[0] != 0:
-                    # 月曜スタートを日曜スタートに変換
-                    weekday_idx_start_from_sunday = (date_info[1] + 1) % 7
-
-                    # 土日なら休日フラグをオンに
-                    is_holiday = False
-                    if (
-                        weekday_idx_start_from_sunday == 0
-                        or weekday_idx_start_from_sunday == 6
-                    ):
-                        is_holiday = True
-
-                    # 祝日なら休日フラグをオンに
-                    for holiday in holiday_list:
-                        if (
-                            scan_year == holiday.year
-                            and scan_month == holiday.month
-                            and date_info[0] == holiday.date
-                        ):
-                            is_holiday = True
-                            break
-
-                    # リストに追加
-                    assign = Assign(
-                        scan_year,
-                        scan_month,
-                        date_info[0],
-                        weekday_idx_start_from_sunday,
-                        is_holiday,
-                    )
-                    assign_list.append(assign)
-
-        # 月のインクリメント
-        scan_month += 1
-        if scan_month > 12:
-            scan_year += 1
-            scan_month = 1
-
-    # step2: 前後の日を使用して判定を行い、本来の範囲外の要素を除外したリストを返す ----------------
-    n = len(assign_list)
-    # 明けなしと2連休初日判定
-    for i, assign in enumerate(assign_list):
-        kyou_is_yasumi = assign.is_holiday()
-        next_is_yasumi = i + 1 < n and assign_list[i + 1].is_holiday()
-        prev_is_heijitsu = i > 0 and not assign_list[i - 1].is_holiday()
-        next2_is_heijitsu = i + 2 < n and not assign_list[i + 2].is_holiday()
-        assign.set_is_akenashi(
-            # 明日が休みであれば明けなしである
-            next_is_yasumi
-        )
+    assign_list = []
+    day = start
+    while day <= end:
+        today_holiday = is_holiday(day)
+        tomorrow_holiday = is_holiday(day + timedelta(days=1))
+        assign = Assign(day.year, day.month, day.day, (day.weekday() + 1) % 7, today_holiday)
+        assign.set_is_akenashi(tomorrow_holiday)
+        # 前後が平日で、ちょうど2日間続く休日の初日
         assign.set_is_firstday(
-            # 昨日平日、今日休み、明日休み、明後日平日、が2連休初日の条件
-            prev_is_heijitsu
-            and kyou_is_yasumi
-            and next_is_yasumi
-            and next2_is_heijitsu
+            today_holiday
+            and tomorrow_holiday
+            and not is_holiday(day - timedelta(days=1))
+            and not is_holiday(day + timedelta(days=2))
         )
-
-    # 本来の期間だけに絞り込む
-    filtered: list[Assign] = []
-    cur_year = start_year
-    cur_month = start_month
-    valid_months = []
-    for _ in range(duration_month):
-        valid_months.append((cur_year, cur_month))
-        cur_month += 1
-        if cur_month > 12:
-            cur_month = 1
-            cur_year += 1
-    for assign in assign_list:
-        if (assign.get_year(), assign.get_month()) in valid_months:
-            filtered.append(assign)
-
-    return filtered
+        assign_list.append(assign)
+        day += timedelta(days=1)
+    return assign_list
 
 
 # ----------------------------------
@@ -256,7 +178,7 @@ def create_output_data(
         row_night[assign.get_weekday() + 1] = assign.get_assign_night()
         row_day[assign.get_weekday() + 1] = assign.get_assign_day()
         is_dirty = True
-        # 日曜日まで来たら出力して次の週の情報を空白でリセット
+        # 土曜日まで来たら出力して次の週の情報を空白でリセット
         if assign.get_weekday() == 6:
             rows.append(row_date.copy())
             rows.append(row_day.copy())

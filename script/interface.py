@@ -3,589 +3,461 @@
 # author: Yuji Demura
 #
 # ツールのインターフェース
-# SchedulerAppが本体
 # ----------------------------------
 
-# 外部モジュール
+import csv
 import os
+from pathlib import Path
+from queue import Empty, Queue
+import sys
+from threading import Event, Thread
 import tkinter as tk
-from tkinter import ttk  # ttkは見た目と機能を改善したもの
-from tkinter import messagebox
-from datetime import datetime  # 今年が何年か取得
+from tkinter import messagebox, ttk
 
-# 内部モジュール
-import csv_util
 import assign_data
-import member_data
 import calculator
+import csv_util
+import holidays
+from settings import MAX_TYPES, MAX_YEAR, MIN_YEAR, Settings, member_label
 
-# 定数など
+
 APP_NAME = "Scheduler Tool"
-SAVE_FILE_NAME = "setting/save.csv"
-HOLIDAY_FILE_NAME = "setting/syukujitsu.csv"
-OUTPUT_FILE_NAME = "out/schedule.csv"
-BASE_PARAM0 = "開始年（~2999）"
-BASE_PARAM1 = "開始月（1~12）"
-BASE_PARAM2 = "何ヶ月分作るか（1~24）"
-TYPE_PARAM0 = "タイプ名（あれば）"
-TYPE_PARAM1 = "人数"
-TYPE_PARAM2 = "最小アサイン間隔"
-TYPE_PARAM3 = "最小日直アサイン間隔"
-TYPE_PARAM4 = "当直アサイン可"
-TYPE_PARAM5 = "2連休初日当直可"
-TYPE_PARAM6 = "2連休初日当直優先"
+APP_DIR = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
+           else Path(__file__).resolve().parents[1])
+SETTING_DIR = APP_DIR / "setting"
+SAVE_PATH = SETTING_DIR / "save.csv"
+OUTPUT_PATH = APP_DIR / "out" / "schedule.csv"
+ERROR_LABEL_STYLE = "Error.TLabel"
 
 
-# ----------------------------------
-# 基本設定フレーム
-class _BaseSettingFlame(ttk.LabelFrame):
-    # ----------------------------------
-    # 初期化
-    def __init__(self, master: ttk.LabelFrame):
-        super().__init__(master, text="")
+class _BaseSettingFrame(ttk.LabelFrame):
+    def __init__(self, master, defaults):
+        super().__init__(master, text="基本設定", padding=8)
+        self.variables = [
+            tk.StringVar(value=defaults.start_year),
+            tk.StringVar(value=defaults.start_month),
+            tk.StringVar(value=defaults.duration_month),
+        ]
+        fields = [
+            ("開始年", MIN_YEAR, MAX_YEAR),
+            ("開始月", 1, 12),
+            ("作成月数", 1, 24),
+        ]
+        for column, ((label, minimum, maximum), variable) in enumerate(zip(fields, self.variables)):
+            ttk.Label(self, text=label).grid(row=0, column=column * 2, padx=(0, 4))
+            ttk.Spinbox(
+                self, from_=minimum, to=maximum, textvariable=variable, width=6
+            ).grid(row=0, column=column * 2 + 1, padx=(0, 12))
 
-        # 開始年
-        now = datetime.now()
-        self.start_year = tk.IntVar(value=now.year)
-        ttk.Label(self, text=BASE_PARAM0).grid(row=0, column=0, sticky="w")
-        ttk.Spinbox(
-            self,
-            increment=1,
-            from_=now.year,
-            to=2999,
-            textvariable=self.start_year,
-            width=10,
-            state="readonly",
-        ).grid(row=0, column=1)
-
-        # 開始月
-        self.start_month = tk.IntVar(value=now.month)
-        ttk.Label(self, text=BASE_PARAM1).grid(row=1, column=0, sticky="w")
-        ttk.Spinbox(
-            self,
-            increment=1,
-            from_=1,
-            to=12,
-            textvariable=self.start_month,
-            width=10,
-            state="readonly",
-        ).grid(row=1, column=1)
-
-        # 期間
-        self.duration_month = tk.IntVar(value=6)
-        ttk.Label(self, text=BASE_PARAM2).grid(row=2, column=0, sticky="w")
-        ttk.Spinbox(
-            self,
-            increment=1,
-            from_=1,
-            to=24,
-            textvariable=self.duration_month,
-            width=10,
-            state="readonly",
-        ).grid(row=2, column=1)
+    def values(self):
+        return tuple(variable.get() for variable in self.variables)
 
 
-# ----------------------------------
-# タイプ設定フレーム
-class _TypeSettingFrame(ttk.LabelFrame):
-    # ----------------------------------
-    # 初期化
-    def __init__(self, master: ttk.LabelFrame, type_name: str):
-        super().__init__(master, text=type_name)
-
-        __row = 0
-
-        # タイプ名設定
-        self.label = tk.StringVar(value="")
-        ttk.Label(self, text=TYPE_PARAM0).grid(row=__row, column=0, sticky="w")
-        self.en_label = ttk.Entry(self, textvariable=self.label, width=10)
-        self.en_label.grid(row=__row, column=1)
-        __row += 1
-
-        # 人数指定
-        self.member_count = tk.IntVar(value=10)
-        ttk.Label(self, text=TYPE_PARAM1).grid(row=__row, column=0, sticky="w")
-        self.en_member_count = ttk.Spinbox(
-            self,
-            increment=1,
-            from_=1,
-            to=99,
-            textvariable=self.member_count,
-            width=8,
-            state="readonly",
+class _TypeSettingFrame(ttk.Frame):
+    def __init__(self, master, type_settings, on_change):
+        super().__init__(master, padding=(10, 0, 0, 0))
+        self.columnconfigure(1, weight=1)
+        self.variables = [
+            tk.BooleanVar(value=value) if i >= 4 else tk.StringVar(value=value)
+            for i, value in enumerate(type_settings.values())
+        ]
+        self.label, self.member_count, min_assign, min_day_assign, allow_night, allow_first, prefer = (
+            self.variables
         )
-        self.en_member_count.grid(row=__row, column=1)
-        __row += 1
+        ttk.Label(self, text="タイプ名（任意）").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Entry(self, textvariable=self.label, width=16).grid(row=0, column=1, sticky="ew")
 
-        # アサイン間隔
-        self.min_assign = tk.IntVar(value=5)
-        ttk.Label(self, text=TYPE_PARAM2).grid(row=__row, column=0, sticky="w")
-        ttk.Spinbox(
-            self,
-            increment=1,
-            from_=1,
-            to=30,
-            textvariable=self.min_assign,
-            width=8,
-            state="readonly",
-        ).grid(row=__row, column=1)
-        __row += 1
+        fields = [
+            ("人数", self.member_count, 99),
+            ("最小アサイン間隔（日）", min_assign, 30),
+            ("最小日直アサイン間隔（日）", min_day_assign, 30),
+        ]
+        for row, (label, variable, maximum) in enumerate(fields, 1):
+            ttk.Label(self, text=label).grid(row=row, column=0, sticky="w", padx=(0, 5), pady=2)
+            ttk.Spinbox(self, from_=1, to=maximum, textvariable=variable, width=6).grid(
+                row=row, column=1, sticky="w"
+            )
 
-        # 日直アサイン間隔
-        self.min_day_assign = tk.IntVar(value=15)
-        ttk.Label(self, text=TYPE_PARAM3).grid(row=__row, column=0, sticky="w")
-        ttk.Spinbox(
-            self,
-            increment=1,
-            from_=1,
-            to=30,
-            textvariable=self.min_day_assign,
-            width=8,
-            state="readonly",
-        ).grid(row=__row, column=1)
-        __row += 1
+        self.night_button = ttk.Checkbutton(self, text="当直アサイン可", variable=allow_night)
+        self.first_button = ttk.Checkbutton(self, text="2連休初日当直可", variable=allow_first)
+        self.prefer_button = ttk.Checkbutton(self, text="2連休初日当直優先", variable=prefer)
+        for row, button in enumerate((self.night_button, self.first_button, self.prefer_button), 4):
+            button.grid(row=row, column=0, columnspan=2, sticky="w")
+        self.update_controls()
+        for variable in self.variables:
+            variable.trace_add("write", on_change)
 
-        # 当直アサイン
-        self.is_allow_night = tk.BooleanVar(value=True)
-        self.cb_allow_night = ttk.Checkbutton(
-            self, text=TYPE_PARAM4, variable=self.is_allow_night
-        )
-        self.cb_allow_night.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.is_allow_night.trace_add("write", lambda *args: self.__on_bool_change())
-        __row += 1
+    def update_controls(self):
+        _, _, _, _, allow_night, allow_first, _ = self.variables
+        self.first_button.state(["!disabled" if allow_night.get() else "disabled"])
+        self.prefer_button.state(["!disabled" if allow_night.get() and allow_first.get() else "disabled"])
 
-        # 2連休初日当直
-        self.is_allow_firstday = tk.BooleanVar(value=True)
-        self.cb_allow_firstday = ttk.Checkbutton(
-            self, text=TYPE_PARAM5, variable=self.is_allow_firstday
-        )
-        self.cb_allow_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.is_allow_firstday.trace_add("write", lambda *args: self.__on_bool_change())
-        __row += 1
-
-        # 2連休初日当直優先
-        self.is_prefer_firstday = tk.BooleanVar(value=False)
-        self.cb_prefer_firstday = ttk.Checkbutton(
-            self, text=TYPE_PARAM6, variable=self.is_prefer_firstday
-        )
-        self.cb_prefer_firstday.grid(row=__row, column=0, columnspan=2, sticky="w")
-        self.is_prefer_firstday.trace_add(
-            "write", lambda *args: self.__on_bool_change()
-        )
-        __row += 1
-
-        # 初回ステート更新
-        self.__on_bool_change()
-
-    # ----------------------------------
-    # ステート更新（bool）
-    def __on_bool_change(self):
-        if self.is_allow_night.get():
-            # 当直に入ることができる
-            self.cb_allow_firstday.state(["!disabled"])
-            if self.is_allow_firstday.get():
-                # 2連休初日当直に入ることができる
-                self.cb_prefer_firstday.state(["!disabled"])
-            else:
-                # 2連休初日当直には入ることはできない
-                self.cb_prefer_firstday.state(["disabled"])
-        else:
-            # 当直に入ることができない
-            self.cb_allow_firstday.state(["disabled"])
-            self.cb_prefer_firstday.state(["disabled"])
+    def values(self):
+        return tuple(variable.get() for variable in self.variables)
 
 
-# ----------------------------------
-# メイン処理
 class SchedulerApp(tk.Tk):
-    # ----------------------------------
-    # 初期化
     def __init__(self):
         super().__init__()
         self.title(APP_NAME)
-        self.iconbitmap("setting/Scheduler.ico")
-        self.resizable(width=False, height=False)
-
-        # --- 基本設定フレーム ---
-        self.base_frame = ttk.LabelFrame(self, text="基本設定")
-        self.base_frame.pack(padx=10, pady=10, fill="both", expand=True)
-        # 基本設定
-        self.base_setting_frame = _BaseSettingFlame(self.base_frame)
-        self.base_setting_frame.grid(row=0, column=0, padx=10, pady=10)
-
-        # --- タイプ設定フレーム ---
-        self.type_frame = ttk.LabelFrame(self, text="タイプ設定")
-        self.type_frame.pack(padx=10, pady=10, fill="both", expand=True)
-        # タイプ設定を保持する配列
-        self.type_setting_frames: list[_TypeSettingFrame] = []
-        # タイプ増減ボタン
-        type_btn_frame = ttk.Frame(self.type_frame)
-        type_btn_frame.grid(row=0, column=0, padx=2)
-        ttk.Button(type_btn_frame, text="タイプ追加", command=self.__add_type).grid(
-            row=0, column=0
-        )
-        ttk.Button(type_btn_frame, text="タイプ削除", command=self.__remove_type).grid(
-            row=0, column=1
-        )
-
-        # --- メンバー設定フレーム ---
-        self.member_frame = ttk.LabelFrame(self, text="メンバー一覧")
-        self.member_frame.pack(padx=10, pady=10, fill="both", expand=True)
-
-        # メンバーリスト
-        self.member_label_listbox = tk.Listbox(self.member_frame, height=20)
-        self.member_label_listbox.pack(
-            side="left", fill="both", expand=True, padx=10, pady=10
-        )
-
-        # スクロールバー
-        self.member_scrollbar = ttk.Scrollbar(self.member_frame, orient="vertical")
-        self.member_scrollbar.pack(side="left", fill="y")
-        self.member_label_listbox.config(yscrollcommand=self.member_scrollbar.set)
-        self.member_scrollbar.config(command=self.member_label_listbox.yview)
-
-        # --- 実行ボタンフレーム ---
-        self.button_frame = ttk.LabelFrame(self, text="")
-        self.button_frame.pack(padx=10, pady=10, fill="both", expand=True)
-        # 右寄せにするための空白設定
-        self.button_frame.columnconfigure(0, weight=1)
-        # 実行ボタン
-        ttk.Button(
-            self.button_frame, text="スケジュール作成", command=self.__run, width=20
-        ).grid(row=0, column=1, padx=10, pady=10)
-        ttk.Button(
-            self.button_frame, text="設定保存", command=self.__save, width=20
-        ).grid(row=0, column=2, padx=10, pady=10)
-
-        # 初回更新
-        self.__load()
-        self.__update_member_view()
-
-    # ----------------------------------
-    # タイプ追加
-    def __add_type(self):
-        number = len(self.type_setting_frames)
-        if number < 8:
-            frame = _TypeSettingFrame(self.type_frame, f"タイプ {number+1}")
-            frame.grid(row=1, column=number, padx=10, pady=10)
-            self.type_setting_frames.append(frame)
-            # 全タイプメンバー増減コールバックを設定
-            frame.member_count.trace_add(
-                "write", lambda *args: self.__update_member_view()
-            )
-            frame.label.trace_add("write", lambda *args: self.__update_member_view())
-            # メンバー更新
-            self.__update_member_view()
-
-    # ----------------------------------
-    # タイプ削除
-    def __remove_type(self):
-        number = len(self.type_setting_frames)
-        if number > 1:
-            frame = self.type_setting_frames.pop()
-            frame.destroy()
-            # メンバー更新
-            self.__update_member_view()
-
-    # ----------------------------------
-    # エクセル方式ラベル計算
-    def __index_to_alphabet(self, n: int) -> str:
-        # A → B → ... → Z → AA → AB → ...
-        label = ""
-        n += 1
-        while n > 0:
-            n, r = divmod(n - 1, 26)
-            label = chr(ord("A") + r) + label
-        return label
-
-    # ----------------------------------
-    # メンバービューを更新
-    def __update_member_view(self):
-        member_names = []
-        whole_index = 0
-
-        for frame in self.type_setting_frames:
-            try:
-                count = frame.member_count.get()
-            except tk.TclError:
-                # 数字じゃなかったら0人扱い
-                count = 0
-            # クランプを入れる
-            count = max(0, min(99, count))
-
-            for _ in range(count):
-                alphabet = self.__index_to_alphabet(whole_index)
-                label = frame.label.get()
-                if label:
-                    member_names.append(f"{alphabet} [{label}]")
-                else:
-                    member_names.append(alphabet)
-                whole_index += 1
-
-        # Listbox 更新
-        self.member_label_listbox.delete(0, tk.END)
-        for name in member_names:
-            self.member_label_listbox.insert(tk.END, name)
-
-    # ----------------------------------
-    # 設定保存処理
-    def __save(self):
+        ttk.Style(self).configure(ERROR_LABEL_STYLE, foreground="#B42318")
         try:
-            # rows は [["開始年", "2025"], ["開始月", "1"], ...] の形式
-            rows = []
+            self.iconbitmap(str(SETTING_DIR / "scheduler.ico"))
+        except tk.TclError:
+            pass  # アイコンがなくても設定や計算は使える
 
-            # --- baseframe の基本情報 ---
-            rows.append([BASE_PARAM0, str(self.base_setting_frame.start_year.get())])
-            rows.append([BASE_PARAM1, str(self.base_setting_frame.start_month.get())])
-            rows.append(
-                [BASE_PARAM2, str(self.base_setting_frame.duration_month.get())]
-            )
+        self._types = []
+        self._selected_type = 0
+        self._preview_job = None
+        self._messages = Queue()
+        self._cancel = Event()
+        self._busy = False
+        self._disabled_widgets = []
+        self._output_available = False
+        self._active_calendar = None
+        self._active_members = None
 
-            # --- type_setting_frames の繰り返し ---
-            for frame in self.type_setting_frames:
-                rows.append([TYPE_PARAM0, frame.label.get()])
-                rows.append([TYPE_PARAM1, str(frame.member_count.get())])
-                rows.append([TYPE_PARAM2, str(frame.min_assign.get())])
-                rows.append([TYPE_PARAM3, str(frame.min_day_assign.get())])
-
-                # bool → 0/1 に変換
-                rows.append([TYPE_PARAM4, str(1 if frame.is_allow_night.get() else 0)])
-                rows.append(
-                    [TYPE_PARAM5, str(1 if frame.is_allow_firstday.get() else 0)]
-                )
-                rows.append(
-                    [TYPE_PARAM6, str(1 if frame.is_prefer_firstday.get() else 0)]
-                )
-
-            csv_util.safe_write_csv(SAVE_FILE_NAME, rows)
-
-            print("[Info] 設定ファイルを正常に保存しました")
-            messagebox.showinfo(
-                APP_NAME,
-                "設定を保存しました",
-            )
-        except Exception as e:
-            print(f"[Error] 設定ファイル保存中にエラー「{e}」が発生しました")
-            messagebox.showerror(
-                APP_NAME,
-                f"設定の保存に失敗しました\n{e}",
-            )
-
-    # ----------------------------------
-    # 設定読み込み処理
-    def __load(self):
+        defaults = Settings.defaults()
+        load_error = None
         try:
-            # --- ファイルが存在しない場合は正常扱いで終了 ---
-            if not os.path.exists(SAVE_FILE_NAME):
-                print(
-                    "[Info] 保存した設定ファイルが存在しないためデフォルト設定で起動します"
-                )
-                self.__add_type()  # 最低1つはタイプがいる
-                return
-            rows = csv_util.safe_read_csv(SAVE_FILE_NAME, 2)
+            initial = Settings.load(SAVE_PATH)
+        except FileNotFoundError:
+            initial = defaults
+        except (OSError, ValueError, csv.Error) as error:
+            initial = defaults
+            load_error = str(error)
 
-            # rows は [["開始年","2025"], ["開始月","1"], ...] の形式
-            idx = 0
+        content = ttk.Frame(self, padding=10)
+        content.pack(fill="both", expand=True)
+        content.columnconfigure(0, weight=1)
+        content.rowconfigure(2, weight=1)
 
-            # --- baseframe の基本情報 ---
-            self.base_setting_frame.start_year.set(int(rows[idx][1]))
-            idx += 1
-            self.base_setting_frame.start_month.set(int(rows[idx][1]))
-            idx += 1
-            self.base_setting_frame.duration_month.set(int(rows[idx][1]))
-            idx += 1
+        self.base = _BaseSettingFrame(content, initial)
+        self.base.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        for variable in self.base.variables:
+            variable.trace_add("write", self._on_change)
 
-            # --- 既存の type_setting_frames を全削除 ---
-            self.type_setting_frames.clear()
+        self.preview = ttk.LabelFrame(content, text="対象期間・祝日データ", padding=8)
+        self.preview.grid(row=1, column=0, sticky="ew", pady=(0, 6))
+        self.preview.columnconfigure(0, weight=1)
+        self.period_text = tk.StringVar()
+        self.holiday_text = tk.StringVar()
+        ttk.Label(self.preview, textvariable=self.period_text, wraplength=560).grid(row=0, column=0, sticky="w")
+        self.holiday_label = ttk.Label(self.preview, textvariable=self.holiday_text, wraplength=560)
+        self.holiday_label.grid(row=1, column=0, sticky="w", pady=(3, 0))
+        self.reload_button = ttk.Button(self.preview, text="祝日データ再読み込み", command=self._refresh_preview)
+        self.reload_button.grid(row=0, column=1, rowspan=2, padx=(8, 0), sticky="ne")
 
-            # --- 残り行数からタイプ数を計算 ---
-            remaining = len(rows) - idx
-            TYPE_BLOCK = 7  # 1 タイプあたり 7 行
-            if remaining % TYPE_BLOCK != 0 or remaining == 0:
-                raise ValueError("設定ファイルの形式が不正です（行数が合いません）")
-            type_count = remaining // TYPE_BLOCK  # //はfloor演算子
+        groups = ttk.Panedwindow(content, orient="horizontal")
+        groups.grid(row=2, column=0, sticky="nsew", pady=(0, 6))
+        self.type_group = ttk.LabelFrame(groups, text="タイプ設定", padding=8)
+        self.type_group.rowconfigure(0, weight=1)
+        self.type_group.columnconfigure(1, weight=1)
+        groups.add(self.type_group, weight=3)
 
-            # --- タイプを必要数だけ新規生成 ---
-            for _ in range(type_count):
-                self.__add_type()
+        type_list = ttk.Frame(self.type_group)
+        type_list.grid(row=0, column=0, sticky="ns")
+        self.type_list = tk.Listbox(type_list, height=8, width=18, exportselection=False)
+        self.type_list.pack(fill="both", expand=True)
+        self.type_list.bind("<<ListboxSelect>>", self._on_select)
+        buttons = ttk.Frame(type_list)
+        buttons.pack(fill="x", pady=(5, 0))
+        self.add_button = ttk.Button(buttons, text="追加", width=5, command=self._add_type)
+        self.add_button.pack(side="left")
+        self.delete_button = ttk.Button(buttons, text="削除", width=5, command=self._delete_type)
+        self.delete_button.pack(side="left", padx=(4, 0))
+        self.type_editor = ttk.Frame(self.type_group)
+        self.type_editor.grid(row=0, column=1, sticky="nsew")
+        self.type_editor.columnconfigure(0, weight=1)
 
-            # --- 各タイプの値をセット ---
-            for frame in self.type_setting_frames:
-                frame.label.set(rows[idx][1])
-                idx += 1
-                frame.member_count.set(int(rows[idx][1]))
-                idx += 1
-                frame.min_assign.set(int(rows[idx][1]))
-                idx += 1
-                frame.min_day_assign.set(int(rows[idx][1]))
-                idx += 1
+        members = ttk.LabelFrame(groups, text="メンバー一覧", padding=8)
+        groups.add(members, weight=1)
+        scrollbar = ttk.Scrollbar(members, orient="vertical")
+        scrollbar.pack(side="right", fill="y")
+        self.member_list = tk.Listbox(members, height=9, width=22, exportselection=False,
+                                      yscrollcommand=scrollbar.set)
+        self.member_list.pack(fill="both", expand=True)
+        scrollbar.config(command=self.member_list.yview)
 
-                frame.is_allow_night.set(bool(int(rows[idx][1])))
-                idx += 1
-                frame.is_allow_firstday.set(bool(int(rows[idx][1])))
-                idx += 1
-                frame.is_prefer_firstday.set(bool(int(rows[idx][1])))
-                idx += 1
+        actions = ttk.Frame(content)
+        actions.grid(row=3, column=0, sticky="ew", pady=(0, 6))
+        self.save_button = ttk.Button(actions, text="設定保存", command=self._save)
+        self.save_button.pack(side="left")
+        self.folder_button = ttk.Button(actions, text="保存先を開く", command=lambda: self._open(OUTPUT_PATH.parent))
+        self.folder_button.pack(side="left", padx=(6, 0))
+        self.open_button = ttk.Button(actions, text="CSVを開く", command=lambda: self._open(OUTPUT_PATH))
+        self.open_button.pack(side="left", padx=(6, 0))
+        self.run_button = ttk.Button(actions, text="スケジュール作成", command=self._run)
+        self.run_button.pack(side="right")
+        self.cancel_button = ttk.Button(actions, text="中止", command=self._cancel_run)
+        self.cancel_button.pack(side="right", padx=(0, 6))
+        self.status_text = tk.StringVar(value="作成条件を確認してください")
+        self.status_label = ttk.Label(content, textvariable=self.status_text, wraplength=650)
+        self.status_label.grid(row=4, column=0, sticky="ew")
+        self.progress = ttk.Progressbar(content, mode="determinate")
+        self.progress.grid(row=5, column=0, sticky="ew", pady=(3, 0))
 
-            print("[Info] 設定ファイルを正常に読み込みました")
+        for type_settings in initial.types:
+            self._types.append(_TypeSettingFrame(self.type_editor, type_settings, self._on_change))
+        self._show_type(0)
+        self._set_busy(False)
+        self._refresh_preview()
+        self.update_idletasks()
+        self.minsize(min(self.winfo_reqwidth(), 760), self.winfo_reqheight())
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        if load_error:
+            self._set_status("設定の読み込みに失敗したため、初期設定で開きました", error=True)
+            self.after_idle(lambda: messagebox.showerror(
+                APP_NAME, f"設定の読み込みに失敗したため、初期設定で開きました。\n{load_error}",
+                parent=self,
+            ))
 
-        except Exception as e:
-            self.type_setting_frames.clear()
-            self.__add_type()  # 最低1つはタイプがいる
-            print(f"[Error] 設定ファイル読み込み中にエラー「{e}」が発生しました")
-            messagebox.showerror(APP_NAME, f"設定の読み込みに失敗しました\n{e}")
+    def _current_settings(self):
+        return Settings.from_values(self.base.values(), [frame.values() for frame in self._types])
 
-    # ----------------------------------
-    # 祝日csvを変換
-    def __convert_rows_to_holidays(
-        self, rows: list[list[str]]
-    ) -> list[assign_data.Holiday]:
-        # rows は [["国民の祝日・休日月日"], ["1955/1/1"], ...] の形式
-        holiday_list: list[assign_data.Holiday] = []
+    def _set_status(self, text, *, error=False):
+        # エラーの後に作成や保存が成功したら、通常の文字色に戻す
+        self.status_label.configure(style=ERROR_LABEL_STYLE if error else "TLabel")
+        self.status_text.set(text)
 
-        for row in rows:
-            if not row:
-                continue  # 空行スキップ
+    def _on_change(self, *_):
+        for frame in self._types:
+            frame.update_controls()
+        self._queue_preview()
 
-            text = row[0].strip()
-            if "/" not in text:
-                continue  # 説明文などをスキップ
+    def _queue_preview(self):
+        if self._preview_job is not None:
+            self.after_cancel(self._preview_job)
+        self._preview_job = self.after(180, self._refresh_preview)
 
-            parts = text.split("/")
-            if len(parts) != 3:
-                continue  # 不正フォーマットは無視
+    def _type_list_labels(self):
+        labels = []
+        for i, frame in enumerate(self._types, 1):
+            label = frame.label.get()
+            labels.append(f"{i}. {label}" if label else f"タイプ {i}")
+        if self.type_list.get(0, tk.END) != tuple(labels):
+            self.type_list.delete(0, tk.END)
+            self.type_list.insert(tk.END, *labels)
+            self.type_list.selection_set(self._selected_type)
 
+    def _show_type(self, index):
+        self._selected_type = index
+        self._type_list_labels()
+        for frame in self._types:
+            frame.grid_remove()
+        self._types[index].grid(row=0, column=0, sticky="new")
+        self.type_list.selection_clear(0, tk.END)
+        self.type_list.selection_set(index)
+        self.type_list.see(index)
+        self._update_type_buttons()
+
+    def _on_select(self, _):
+        selection = self.type_list.curselection()
+        if selection:
+            self._show_type(selection[0])
+
+    def _update_type_buttons(self):
+        self.add_button.state(["disabled" if self._busy or len(self._types) >= MAX_TYPES else "!disabled"])
+        self.delete_button.state(["disabled" if self._busy or len(self._types) <= 1 else "!disabled"])
+
+    def _add_type(self):
+        if len(self._types) < MAX_TYPES:
+            default_type = Settings.defaults().types[0]
+            self._types.append(_TypeSettingFrame(self.type_editor, default_type, self._on_change))
+            self._show_type(len(self._types) - 1)
+            self._refresh_preview()
+
+    def _delete_type(self):
+        if len(self._types) <= 1:
+            return
+        index = self._selected_type
+        label = self.type_list.get(index)
+        if messagebox.askyesno(APP_NAME, f"「{label}」を削除しますか？", parent=self):
+            self._types.pop(index).destroy()
+            self._show_type(min(index, len(self._types) - 1))
+            self._refresh_preview()
+
+    def _update_member_list(self):
+        self.member_list.delete(0, tk.END)
+        index = 0
+        for frame in self._types:
             try:
-                year = int(parts[0])
-                month = int(parts[1])
-                date = int(parts[2])
+                count = int(frame.member_count.get())
             except ValueError:
-                continue  # 数値変換できない場合もスキップ
+                continue
+            if not 1 <= count <= 99:
+                continue
+            label = frame.label.get()
+            for _ in range(count):
+                name = member_label(index)
+                self.member_list.insert(tk.END, f"{name} [{label}]" if label else name)
+                index += 1
 
-            holiday_list.append(assign_data.Holiday(year, month, date))
+    def _prepare_calendar(self):
+        settings = self._current_settings()
+        start, end = assign_data.calendar_period(
+            settings.start_year, settings.start_month, settings.duration_month
+        )
+        members = settings.create_members()
+        night_members = sum(member.is_allow_night for member in members)
+        period_summary = f"{start:%Y/%m/%d} ～ {end:%Y/%m/%d}　当直 {((end - start).days + 1)}枠・当直可能 {night_members}人"
+        self.period_text.set(period_summary)
+        holiday_data = holidays.HolidayData.load(SETTING_DIR)
+        coverage = f"祝日データ収録範囲 {holiday_data.first_date:%Y/%m/%d} ～ {holiday_data.last_date:%Y/%m/%d}"
+        required_range = assign_data.holiday_period(start, end)
+        missing = holiday_data.missing_ranges(*required_range)
+        if missing:
+            ranges = "、".join(f"{first:%Y/%m/%d} ～ {last:%Y/%m/%d}" for first, last in missing)
+            raise ValueError(f"{coverage}\n不足範囲 {ranges}（連休判定に必要な前後の日を含む）")
 
-        return holiday_list
+        assign_list = assign_data.create_calendar(start, end, holiday_data.dates)
+        day_slots = sum(assign.is_holiday() for assign in assign_list)
+        self.period_text.set(f"{period_summary}・日直 {day_slots}枠")
+        self.holiday_text.set(coverage)
+        return assign_list, members
 
-    # ----------------------------------
-    # 対象期間に祝日が1つも無ければ False を返す（＝警告が必要）
-    def __check_holiday_data(
-        self,
-        start_year: int,
-        start_month: int,
-        duration_month: int,
-        holidays: list[assign_data.Holiday],
-    ) -> bool:
-        # 対象期間の (year, month) を列挙
-        target_months = []
-        y, m = start_year, start_month
-        for _ in range(duration_month):
-            target_months.append((y, m))
-            m += 1
-            if m > 12:
-                m = 1
-                y += 1
-
-        # 対象期間に該当する祝日があるかチェック
-        for h in holidays:
-            if (h.year, h.month) in target_months:
-                return True  # 祝日が1つでもあれば警告不要
-
-        return False  # 1つも無い → 警告が必要
-
-    # ----------------------------------
-    # 実行処理
-    def __run(self):
-        # 祝日リストの読み取り
-        holiday_list: list[assign_data.Holiday] = []
+    def _refresh_preview(self):
+        if self._preview_job is not None:
+            self.after_cancel(self._preview_job)
+            self._preview_job = None
+        self._type_list_labels()
+        self._update_member_list()
+        self.period_text.set("")
+        self.holiday_text.set("")
+        self.holiday_label.configure(style="TLabel")
         try:
-            # --- ファイルが存在しない場合はエラー ---
-            if not os.path.exists(HOLIDAY_FILE_NAME):
-                print("[Warning] 祝日データが見つかりませんでした")
-                messagebox.showerror(
-                    APP_NAME,
-                    f"祝日データが見つかりません\n{HOLIDAY_FILE_NAME}を用意してください",
-                )
+            return self._prepare_calendar()
+        except (OSError, ValueError, csv.Error) as error:
+            self.holiday_label.configure(style=ERROR_LABEL_STYLE)
+            self.holiday_text.set(str(error))
+            return None
+
+    def _save(self):
+        try:
+            self._current_settings().save(SAVE_PATH)
+        except (OSError, ValueError, csv.Error) as error:
+            self._set_status("設定の保存に失敗しました", error=True)
+            messagebox.showerror(APP_NAME, f"設定の保存に失敗しました。\n{error}", parent=self)
+        else:
+            self._set_status("設定を保存しました")
+
+    def _set_busy(self, busy):
+        self._busy = busy
+        if busy:
+            # 中止ボタン以外の編集操作を止め、実行中の設定を画面に残す
+            form = [self.base, self.type_editor, self.reload_button, self.save_button, self.run_button]
+            while form:
+                widget = form.pop()
+                form.extend(widget.winfo_children())
+                if isinstance(widget, (ttk.Entry, ttk.Checkbutton, ttk.Button)) and not widget.instate(["disabled"]):
+                    widget.state(["disabled"])
+                    self._disabled_widgets.append(widget)
+        else:
+            for widget in self._disabled_widgets:
+                widget.state(["!disabled"])
+            self._disabled_widgets.clear()
+        self.type_list.configure(state="disabled" if busy else "normal")
+        self._update_type_buttons()
+        self.cancel_button.state(["!disabled" if busy else "disabled"])
+        self.folder_button.state(["!disabled" if self._output_available and not busy else "disabled"])
+        self.open_button.state(["!disabled" if self._output_available and not busy else "disabled"])
+
+    def _run(self):
+        prepared = self._refresh_preview()
+        if prepared is None:
+            messagebox.showerror(APP_NAME, self.holiday_text.get(), parent=self)
+            return
+        self._active_calendar, self._active_members = prepared
+        self._cancel.clear()
+        self._set_busy(True)
+        self.progress.configure(value=0, maximum=calculator.MAX_ATTEMPTS)
+        self._set_status("割り当て条件を確認しています…")
+        Thread(target=self._calculate, args=prepared, daemon=True).start()
+        self.after(40, self._poll_worker)
+
+    def _calculate(self, assign_list, members):
+        # ワーカースレッドからTkのウィジェットには触らない
+        def progress(attempt, limit):
+            if attempt == 1 or attempt % 10 == 0:
+                self._messages.put(("progress", (attempt, limit)))
+
+        try:
+            result = calculator.solve_schedule(
+                assign_list, members, progress=progress, cancelled=self._cancel.is_set
+            )
+        except Exception as error:
+            self._messages.put(("error", error))
+        else:
+            self._messages.put(("result", result))
+
+    def _poll_worker(self):
+        while True:
+            try:
+                kind, value = self._messages.get_nowait()
+            except Empty:
+                self.after(40, self._poll_worker)
                 return
-            # 1列目だけ読めばいい
-            rows = csv_util.safe_read_csv(HOLIDAY_FILE_NAME, 1)
-            holiday_list = self.__convert_rows_to_holidays(rows)
-            print("[Info] 祝日データを正常に読み込みました")
+            if kind == "progress":
+                attempt, limit = value
+                self.progress.configure(value=attempt)
+                if not self._cancel.is_set():
+                    self._set_status(f"計算中　{attempt} / {limit} 回")
+            else:
+                if self._cancel.is_set():
+                    self._set_status("作成を中止しました")
+                elif kind == "error":
+                    self._set_status("計算した結果を確認できませんでした", error=True)
+                    messagebox.showerror(APP_NAME, f"計算に失敗しました。\n{value}", parent=self)
+                else:
+                    self._handle_result(value)
+                self._active_calendar = self._active_members = None
+                self._set_busy(False)
+                return
 
-        except Exception as e:
-            self.type_setting_frames.clear()
-            self.__add_type()  # 最低1つはタイプがいる
-            print(f"[Error] 祝日データ読み込み中にエラー「{e}」が発生しました")
-            messagebox.showerror(APP_NAME, f"祝日データの読み込みに失敗しました\n{e}")
+    def _handle_result(self, result):
+        self.progress.configure(value=result.attempts)
+        if result.status == "success":
+            self._write_output(result.attempts)
             return
+        if result.status == "cancelled":
+            self._set_status("作成を中止しました")
+            return
+        summary = ("割り当て条件を満たせない勤務枠があります"
+                   if result.status == "impossible"
+                   else f"試行上限の{result.attempts}回以内で勤務表が見つかりませんでした")
+        self._set_status(summary, error=True)
+        detail = f"\n\n{result.failure.describe()}" if result.failure else ""
+        messagebox.showinfo(APP_NAME, summary + detail, parent=self)
 
-        start_year = self.base_setting_frame.start_year.get()
-        start_month = self.base_setting_frame.start_month.get()
-        duration_month = self.base_setting_frame.duration_month.get()
-
-        # 祝日リストのチェック
-        if not self.__check_holiday_data(
-            start_year, start_month, duration_month, holiday_list
+    def _write_output(self, attempts):
+        if OUTPUT_PATH.exists() and not messagebox.askyesno(
+            APP_NAME, f"既存の勤務表を上書きしますか？\n{OUTPUT_PATH}", parent=self
         ):
-            print(f"[Error] 祝日データが対象期間に存在しません")
-            messagebox.showerror(
-                APP_NAME,
-                f"対象期間に祝日が1つもありません\n{HOLIDAY_FILE_NAME}が古い可能性があります",
-            )
+            self._set_status("新しい勤務表の保存を取り消しました")
             return
+        try:
+            rows = assign_data.create_output_data(self._active_calendar, self._active_members)
+            csv_util.safe_write_csv(OUTPUT_PATH, rows)
+        except (OSError, ValueError, csv.Error) as error:
+            self._set_status("勤務表を保存できませんでした", error=True)
+            messagebox.showerror(APP_NAME, f"勤務表の保存に失敗しました。\n{error}", parent=self)
+            return
+        self._output_available = True
+        self.progress.configure(value=calculator.MAX_ATTEMPTS)
+        self._set_status(f"勤務表を保存しました（試行 {attempts} 回）　{OUTPUT_PATH}")
 
-        # 失敗しても1000回まで試行する
-        for trynum in range(1000):
-            # カレンダー作成
-            assign_list: list[assign_data.Assign] = []
-            assign_list = assign_data.create_calendar(
-                start_year, start_month, duration_month, holiday_list
-            )
+    def _cancel_run(self):
+        self._cancel.set()
+        self.cancel_button.state(["disabled"])
+        self._set_status("計算を中止しています…")
 
-            # メンバー情報作成
-            member_list: list[member_data.MemberState] = []
-            member_idx = 0  # メンバーごとのidx
-            type_idx = 0  # タイプごとのidx
-            for frame in self.type_setting_frames:
-                for _ in range(frame.member_count.get()):
-                    member_state = member_data.MemberState(
-                        self.__index_to_alphabet(member_idx),
-                        frame.label.get(),
-                        member_idx,
-                        frame.min_assign.get(),
-                        frame.min_day_assign.get(),
-                        frame.is_allow_night.get(),
-                        frame.is_allow_firstday.get(),
-                        frame.is_prefer_firstday.get(),
-                    )
-                    member_list.append(member_state)
-                    member_idx += 1
-                type_idx += 1
+    def _open(self, path):
+        try:
+            os.startfile(path)
+        except OSError as error:
+            self._set_status("勤務表または保存先を開けませんでした", error=True)
+            messagebox.showerror(APP_NAME, f"開けませんでした。\n{path}\n{error}", parent=self)
 
-            # 計算
-            result = calculator.calc_core(assign_list, member_list)
-            if result:
-                # 成功したら結果を出力して抜ける
-                print(f"[info] 試行回数{trynum+1}回")
-                try:
-                    csv_util.safe_write_csv(
-                        OUTPUT_FILE_NAME,
-                        assign_data.create_output_data(assign_list, member_list),
-                    )
-                    messagebox.showinfo(
-                        APP_NAME,
-                        f"スケジュールを作成し{OUTPUT_FILE_NAME}に保存しました",
-                    )
-                except Exception as e:
-                    print(f"[Error] スケジュール保存中にエラー「{e}」が発生しました")
-                    messagebox.showerror(
-                        APP_NAME,
-                        f"スケジュールの保存に失敗しました\n{e}",
-                    )
-                break
-
-        # メッセージボックス
-        if result == False:
-            messagebox.showinfo(
-                APP_NAME,
-                "条件を満たすスケジュールを作成できませんでした\n再度試すか条件を変更してください",
-            )
+    def _close(self):
+        self._cancel.set()
+        self.destroy()
