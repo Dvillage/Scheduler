@@ -12,3 +12,5 @@ __pycache__/
 # セーブデータ除外
 save.csv
 syukujitsu.csv
+official_holidays.zip
+workplace_holidays.csv

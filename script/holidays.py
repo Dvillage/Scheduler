@@ -5,13 +5,17 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile
 
 import csv_util
 
 
 HOLIDAY_FILE_NAME = "syukujitsu.csv"
 COVERAGE_FILE_NAME = "holiday_coverage.csv"
+WORKPLACE_FILE_NAME = "workplace_holidays.csv"
+OFFICIAL_CACHE_NAME = "official_holidays.zip"
 DATE_HEADER = "国民の祝日・休日月日"
+NAME_HEADER = "国民の祝日・休日名称"
 
 
 def _read_date(value, path, line):
@@ -32,13 +36,25 @@ class HolidayData:
 
     @classmethod
     def load(cls, folder):
-        holiday_path = Path(folder) / HOLIDAY_FILE_NAME
-        coverage_path = Path(folder) / COVERAGE_FILE_NAME
-        for path in (holiday_path, coverage_path):
-            if not path.is_file():
-                raise ValueError(f"祝日データに必要なファイルがありません\n{path}")
+        folder = Path(folder)
+        holiday_path = folder / HOLIDAY_FILE_NAME
+        coverage_path = folder / COVERAGE_FILE_NAME
+        cache_path = folder / OFFICIAL_CACHE_NAME
+        if cache_path.exists():
+            try:
+                with ZipFile(cache_path) as cache:
+                    holiday_bytes = cache.read(HOLIDAY_FILE_NAME)
+                    coverage_bytes = cache.read(COVERAGE_FILE_NAME)
+            except (BadZipFile, KeyError) as error:
+                raise ValueError(f"{cache_path.name}を読めません。祝日自動取得を実行してください") from error
+        else:
+            for path in (holiday_path, coverage_path):
+                if not path.is_file():
+                    raise ValueError(f"祝日データに必要なファイルがありません\n{path}")
+            holiday_bytes = holiday_path.read_bytes()
+            coverage_bytes = coverage_path.read_bytes()
 
-        coverage = csv_util.read_csv(coverage_path, detect_delimiter=False)
+        coverage = csv_util.parse_csv(coverage_bytes, detect_delimiter=False)
         if len(coverage) != 1 or len(coverage[0]) != 2:
             raise ValueError(f"{coverage_path.name}には開始日と終了日を1行で記入してください")
         first, last = (_read_date(value, coverage_path, 1) for value in coverage[0])
@@ -46,7 +62,7 @@ class HolidayData:
             raise ValueError(f"{coverage_path.name}の終了日が開始日より前です")
 
         dates = set()
-        rows = csv_util.read_csv(holiday_path, detect_delimiter=False)
+        rows = csv_util.parse_csv(holiday_bytes, detect_delimiter=False)
         has_data = False
         for line, row in enumerate(rows, 1):
             if not row or all(not value.strip() for value in row):
@@ -64,6 +80,12 @@ class HolidayData:
             dates.add(holiday)
         if not has_data:
             raise ValueError(f"{holiday_path.name}が空です。祝日がない場合も見出し行を入れてください")
+        workplace_path = folder / WORKPLACE_FILE_NAME
+        if workplace_path.exists():
+            rows = csv_util.read_csv(workplace_path, detect_delimiter=False)
+            for line, row in enumerate(rows, 1):
+                if row and any(value.strip() for value in row):
+                    dates.add(_read_date(row[0], workplace_path, line))
         return cls(frozenset(dates), first, last)
 
     def missing_ranges(self, start: date, end: date) -> list[tuple[date, date]]:

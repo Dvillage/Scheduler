@@ -25,7 +25,10 @@ def safe_write_csv(path, rows):
 
 
 def read_csv(path, *, detect_delimiter=True):
-    data = Path(path).read_bytes()
+    return parse_csv(Path(path).read_bytes(), detect_delimiter=detect_delimiter)
+
+
+def parse_csv(data, *, detect_delimiter=True):
     try:
         content = data.decode("utf-8-sig")
     except UnicodeDecodeError:

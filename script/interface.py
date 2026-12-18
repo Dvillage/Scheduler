@@ -17,6 +17,7 @@ from tkinter import messagebox, ttk
 import assign_data
 import calculator
 import csv_util
+import holiday_update
 import holidays
 from settings import MAX_TYPES, MAX_YEAR, MIN_YEAR, Settings, member_label
 
@@ -146,7 +147,11 @@ class SchedulerApp(tk.Tk):
         self.holiday_label = ttk.Label(self.preview, textvariable=self.holiday_text, wraplength=560)
         self.holiday_label.grid(row=1, column=0, sticky="w", pady=(3, 0))
         self.reload_button = ttk.Button(self.preview, text="祝日データ再読み込み", command=self._refresh_preview)
-        self.reload_button.grid(row=0, column=1, rowspan=2, padx=(8, 0), sticky="ne")
+        self.reload_button.grid(row=0, column=1, padx=(8, 0), sticky="e")
+        self.download_button = ttk.Button(
+            self.preview, text="祝日自動取得", command=self._download_holidays
+        )
+        self.download_button.grid(row=1, column=1, padx=(8, 0), pady=(3, 0), sticky="e")
 
         groups = ttk.Panedwindow(content, orient="horizontal")
         groups.grid(row=2, column=0, sticky="nsew", pady=(0, 6))
@@ -332,6 +337,59 @@ class SchedulerApp(tk.Tk):
             self.holiday_text.set(str(error))
             return None
 
+    def _download_holidays(self):
+        if self._busy:
+            return
+        notice = (
+            f"内閣府の次のURLにアクセスし、祝日CSVを取得します。\n\n"
+            f"{holiday_update.URL}\n\n"
+            "接続して祝日データを更新しますか？"
+        )
+        if ((SETTING_DIR / holidays.HOLIDAY_FILE_NAME).exists()
+                and not (SETTING_DIR / holidays.OFFICIAL_CACHE_NAME).exists()):
+            notice += (
+                "\n\n現在の祝日CSVに職場独自の休日を追記している場合は、"
+                "更新前に setting/workplace_holidays.csv にその行をコピーしてください。"
+            )
+        if not messagebox.askokcancel(APP_NAME, notice, default="cancel", parent=self):
+            return
+
+        self._set_busy(True)
+        self.cancel_button.state(["disabled"])
+        self._set_status("内閣府の祝日CSVを取得しています…")
+        result = Queue()
+
+        def fetch():
+            try:
+                result.put((holiday_update.download(), None))
+            except ValueError as error:
+                result.put((None, error))
+
+        Thread(target=fetch, daemon=True).start()
+        self.after(40, self._finish_holiday_download, result)
+
+    def _finish_holiday_download(self, result):
+        try:
+            content, error = result.get_nowait()
+        except Empty:
+            self.after(40, self._finish_holiday_download, result)
+            return
+
+        self._set_busy(False)
+        try:
+            if error is not None:
+                raise error
+            holiday_update.install(SETTING_DIR, content)
+        except (OSError, ValueError, csv.Error) as error:
+            self._set_status("祝日データを更新できませんでした", error=True)
+            messagebox.showerror(
+                APP_NAME, f"祝日データを更新できませんでした。\n{error}", parent=self
+            )
+            return
+
+        self._refresh_preview()
+        self._set_status("祝日データを更新しました")
+
     def _save(self):
         try:
             self._current_settings().save(SAVE_PATH)
@@ -345,7 +403,10 @@ class SchedulerApp(tk.Tk):
         self._busy = busy
         if busy:
             # 中止ボタン以外の編集操作を止め、実行中の設定を画面に残す
-            form = [self.base, self.type_editor, self.reload_button, self.save_button, self.run_button]
+            form = [
+                self.base, self.type_editor, self.reload_button, self.download_button,
+                self.save_button, self.run_button,
+            ]
             while form:
                 widget = form.pop()
                 form.extend(widget.winfo_children())

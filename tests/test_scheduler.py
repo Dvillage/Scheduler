@@ -8,17 +8,70 @@ import random
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "script"))
 
 import assign_data
 import calculator
+import holiday_update
 import holidays
+from interface import SchedulerApp
 from settings import Settings
 
 
 class HolidayTests(unittest.TestCase):
+    def test_cancelling_download_confirmation_starts_no_worker(self):
+        app = Mock(_busy=False)
+        with patch("interface.messagebox.askokcancel", return_value=False) as confirm:
+            with patch("interface.Thread") as worker:
+                SchedulerApp._download_holidays(app)
+        self.assertIn(holiday_update.URL, confirm.call_args.args[1])
+        worker.assert_not_called()
+
+    def test_official_update_keeps_workplace_holidays_and_rejects_invalid_replacement(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            workplace = folder / holidays.WORKPLACE_FILE_NAME
+            workplace.write_text("2027/12/29,年末休業\n", encoding="utf-8")
+            rows = [f"{holidays.DATE_HEADER},{holidays.NAME_HEADER}"]
+            for year in range(1955, 2028):
+                rows.extend((f"{year}/1/1,元日", f"{year}/11/23,勤労感謝の日"))
+            content = "\n".join(rows).encode("cp932")
+            holiday_update.install(folder, content)
+
+            cache = folder / holidays.OFFICIAL_CACHE_NAME
+            with ZipFile(cache) as archive:
+                self.assertEqual(archive.read(holidays.HOLIDAY_FILE_NAME), content)
+                self.assertEqual(archive.read(holidays.COVERAGE_FILE_NAME), b"1955/1/1,2027/12/31\n")
+            data = holidays.HolidayData.load(folder)
+            self.assertEqual(data.last_date, date(2027, 12, 31))
+            self.assertIn(date(2027, 12, 29), data.dates)
+            with self.assertRaises(ValueError):
+                holiday_update.install(folder, "\n".join(rows[:-1]).encode("cp932"))
+            with self.assertRaises(ValueError):
+                holiday_update.install(folder, "\n".join(rows[:-2]).encode("cp932"))
+            with patch("holiday_update.os.replace", side_effect=PermissionError):
+                with self.assertRaises(PermissionError):
+                    holiday_update.install(folder, content)
+            self.assertEqual(holidays.HolidayData.load(folder), data)
+
+    def test_download_reports_connection_failure_and_disallows_redirect(self):
+        with patch("holiday_update.HTTPSConnection") as https:
+            connection = https.return_value
+            connection.request.side_effect = OSError("offline")
+            with self.assertRaisesRegex(ValueError, "ネットワーク接続"):
+                holiday_update.download()
+            connection.close.assert_called_once()
+
+            connection.reset_mock(side_effect=True)
+            response = connection.getresponse.return_value.__enter__.return_value
+            response.status = 302
+            with self.assertRaisesRegex(ValueError, "HTTP 302"):
+                holiday_update.download()
+            connection.request.assert_called_once_with("GET", holiday_update.CSV_PATH)
+
     def test_coverage_accepts_empty_month_and_detects_missing_year(self):
         with TemporaryDirectory() as directory:
             folder = Path(directory)
