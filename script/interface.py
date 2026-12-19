@@ -19,7 +19,10 @@ import calculator
 import csv_util
 import holiday_update
 import holidays
-from settings import MAX_TYPES, MAX_YEAR, MIN_YEAR, Settings, member_label
+from settings import (
+    MAX_HOLIDAY_STREAK, MAX_MONTHLY_COUNT, MAX_TYPES, MAX_YEAR,
+    MIN_HOLIDAY_STREAK, MIN_YEAR, WEEKDAY_LABELS, Settings, member_label,
+)
 
 
 APP_NAME = "Scheduler Tool"
@@ -58,43 +61,101 @@ class _TypeSettingFrame(ttk.Frame):
     def __init__(self, master, type_settings, on_change):
         super().__init__(master, padding=(10, 0, 0, 0))
         self.columnconfigure(1, weight=1)
-        self.variables = [
-            tk.BooleanVar(value=value) if i >= 4 else tk.StringVar(value=value)
-            for i, value in enumerate(type_settings.values())
-        ]
-        self.label, self.member_count, min_assign, min_day_assign, allow_night, allow_first, prefer = (
-            self.variables
-        )
+        self.label = tk.StringVar(value=type_settings.label)
+        self.member_count = tk.StringVar(value=type_settings.member_count)
+        self.min_assign = tk.StringVar(value=type_settings.min_assign)
+        self.min_day_assign = tk.StringVar(value=type_settings.min_day_assign)
+        self.allow_night = tk.BooleanVar(value=type_settings.is_allow_night)
+        self.allow_first = tk.BooleanVar(value=type_settings.is_allow_firstday)
+        self.prefer = tk.BooleanVar(value=type_settings.is_prefer_firstday)
+        self.day_count = tk.StringVar(value=type_settings.monthly_day_count)
+        self.night_count = tk.StringVar(value=type_settings.monthly_night_count)
+        self.weekdays = {
+            label: tk.BooleanVar(value=index in type_settings.night_excluded_weekdays)
+            for index, label in enumerate(WEEKDAY_LABELS)
+        }
+        self.allow_night_before_holiday = tk.BooleanVar(value=type_settings.allow_night_before_holiday)
+        self.exclude_long_holidays = tk.BooleanVar(value=bool(type_settings.min_holiday_streak))
+        self.streak = tk.StringVar(value=type_settings.min_holiday_streak or 4)
         ttk.Label(self, text="タイプ名（任意）").grid(row=0, column=0, sticky="w", pady=2)
         ttk.Entry(self, textvariable=self.label, width=16).grid(row=0, column=1, sticky="ew")
 
         fields = [
-            ("人数", self.member_count, 99),
-            ("最小アサイン間隔（日）", min_assign, 30),
-            ("最小日直アサイン間隔（日）", min_day_assign, 30),
+            ("人数", self.member_count, 1, 99),
+            ("最小アサイン間隔（日）", self.min_assign, 1, 30),
+            ("最小日直アサイン間隔（日）", self.min_day_assign, 1, 30),
+            ("月ごとの日直上限（1人あたり）", self.day_count, 0, MAX_MONTHLY_COUNT),
+            ("月ごとの当直上限（1人あたり）", self.night_count, 0, MAX_MONTHLY_COUNT),
         ]
-        for row, (label, variable, maximum) in enumerate(fields, 1):
+        for row, (label, variable, minimum, maximum) in enumerate(fields, 1):
             ttk.Label(self, text=label).grid(row=row, column=0, sticky="w", padx=(0, 5), pady=2)
-            ttk.Spinbox(self, from_=1, to=maximum, textvariable=variable, width=6).grid(
+            ttk.Spinbox(self, from_=minimum, to=maximum, textvariable=variable, width=6).grid(
                 row=row, column=1, sticky="w"
             )
+        ttk.Label(self, text="空欄で上限なし、0でその勤務なし").grid(
+            row=6, column=0, columnspan=2, sticky="w", pady=(0, 4)
+        )
 
-        self.night_button = ttk.Checkbutton(self, text="当直アサイン可", variable=allow_night)
-        self.first_button = ttk.Checkbutton(self, text="2連休初日当直可", variable=allow_first)
-        self.prefer_button = ttk.Checkbutton(self, text="2連休初日当直優先", variable=prefer)
-        for row, button in enumerate((self.night_button, self.first_button, self.prefer_button), 4):
+        self.night_button = ttk.Checkbutton(self, text="当直アサイン可", variable=self.allow_night)
+        self.first_button = ttk.Checkbutton(self, text="2連休初日当直可", variable=self.allow_first)
+        self.prefer_button = ttk.Checkbutton(self, text="2連休初日当直優先", variable=self.prefer)
+        for row, button in enumerate((self.night_button, self.first_button, self.prefer_button), 7):
             button.grid(row=row, column=0, columnspan=2, sticky="w")
+
+        weekday_group = ttk.LabelFrame(self, text="当直を除外する曜日", padding=(4, 2))
+        weekday_group.grid(row=10, column=0, columnspan=2, sticky="ew", pady=4)
+        self.weekday_buttons = []
+        for label, variable in self.weekdays.items():
+            button = ttk.Checkbutton(weekday_group, text=label, variable=variable)
+            button.grid(row=0, column=len(self.weekday_buttons), sticky="w")
+            self.weekday_buttons.append(button)
+        self.before_holiday_button = ttk.Checkbutton(
+            weekday_group, text="翌日が休日なら曜日除外を解除",
+            variable=self.allow_night_before_holiday,
+        )
+        self.before_holiday_button.grid(row=1, column=0, columnspan=len(self.weekday_buttons), sticky="w")
+
+        ttk.Checkbutton(
+            self, text="連休中の日直・当直を除外", variable=self.exclude_long_holidays,
+        ).grid(
+            row=11, column=0, sticky="w", padx=(0, 5), pady=2
+        )
+        streak_frame = ttk.Frame(self)
+        streak_frame.grid(row=11, column=1, sticky="w")
+        self.streak_spinbox = ttk.Spinbox(
+            streak_frame, from_=MIN_HOLIDAY_STREAK, to=MAX_HOLIDAY_STREAK,
+            textvariable=self.streak, width=4, state="readonly",
+        )
+        self.streak_spinbox.pack(side="left")
+        ttk.Label(streak_frame, text="日以上").pack(side="left", padx=(4, 0))
+
         self.update_controls()
-        for variable in self.variables:
+        for variable in (
+            self.label, self.member_count, self.min_assign, self.min_day_assign,
+            self.allow_night, self.allow_first, self.prefer, self.day_count,
+            self.night_count, *self.weekdays.values(), self.allow_night_before_holiday,
+            self.exclude_long_holidays, self.streak,
+        ):
             variable.trace_add("write", on_change)
 
     def update_controls(self):
-        _, _, _, _, allow_night, allow_first, _ = self.variables
-        self.first_button.state(["!disabled" if allow_night.get() else "disabled"])
-        self.prefer_button.state(["!disabled" if allow_night.get() and allow_first.get() else "disabled"])
+        night_enabled = self.allow_night.get() and self.night_count.get().strip() != "0"
+        for button in (self.first_button, *self.weekday_buttons):
+            button.state(["!disabled" if night_enabled else "disabled"])
+        self.prefer_button.state(["!disabled" if night_enabled and self.allow_first.get() else "disabled"])
+        has_weekdays = any(variable.get() for variable in self.weekdays.values())
+        self.before_holiday_button.state(["!disabled" if night_enabled and has_weekdays else "disabled"])
+        self.streak_spinbox.state(["!disabled" if self.exclude_long_holidays.get() else "disabled"])
 
     def values(self):
-        return tuple(variable.get() for variable in self.variables)
+        return (
+            self.label.get(), self.member_count.get(), self.min_assign.get(),
+            self.min_day_assign.get(), self.allow_night.get(), self.allow_first.get(),
+            self.prefer.get(), self.day_count.get(), self.night_count.get(),
+            "".join(label for label, variable in self.weekdays.items() if variable.get()),
+            self.streak.get() if self.exclude_long_holidays.get() else 0,
+            self.allow_night_before_holiday.get(),
+        )
 
 
 class SchedulerApp(tk.Tk):
@@ -162,8 +223,16 @@ class SchedulerApp(tk.Tk):
 
         type_list = ttk.Frame(self.type_group)
         type_list.grid(row=0, column=0, sticky="ns")
-        self.type_list = tk.Listbox(type_list, height=8, width=18, exportselection=False)
-        self.type_list.pack(fill="both", expand=True)
+        list_panel = ttk.Frame(type_list)
+        list_panel.pack(fill="both", expand=True)
+        type_scrollbar = ttk.Scrollbar(list_panel, orient="vertical")
+        type_scrollbar.pack(side="right", fill="y")
+        self.type_list = tk.Listbox(
+            list_panel, height=8, width=18, exportselection=False,
+            yscrollcommand=type_scrollbar.set,
+        )
+        self.type_list.pack(side="left", fill="both", expand=True)
+        type_scrollbar.config(command=self.type_list.yview)
         self.type_list.bind("<<ListboxSelect>>", self._on_select)
         buttons = ttk.Frame(type_list)
         buttons.pack(fill="x", pady=(5, 0))
@@ -244,6 +313,7 @@ class SchedulerApp(tk.Tk):
             self.type_list.delete(0, tk.END)
             self.type_list.insert(tk.END, *labels)
             self.type_list.selection_set(self._selected_type)
+            self.type_list.see(self._selected_type)
 
     def _show_type(self, index):
         self._selected_type = index
@@ -304,18 +374,19 @@ class SchedulerApp(tk.Tk):
             settings.start_year, settings.start_month, settings.duration_month
         )
         members = settings.create_members()
-        night_members = sum(member.is_allow_night for member in members)
+        night_members = sum(member.is_allow_night and member.monthly_night_count != 0 for member in members)
         period_summary = f"{start:%Y/%m/%d} ～ {end:%Y/%m/%d}　当直 {((end - start).days + 1)}枠・当直可能 {night_members}人"
         self.period_text.set(period_summary)
         holiday_data = holidays.HolidayData.load(SETTING_DIR)
         coverage = f"祝日データ収録範囲 {holiday_data.first_date:%Y/%m/%d} ～ {holiday_data.last_date:%Y/%m/%d}"
-        required_range = assign_data.holiday_period(start, end)
+        min_holiday_streak = max(type_settings.min_holiday_streak for type_settings in settings.types)
+        required_range = assign_data.holiday_period(start, end, min_holiday_streak)
         missing = holiday_data.missing_ranges(*required_range)
         if missing:
             ranges = "、".join(f"{first:%Y/%m/%d} ～ {last:%Y/%m/%d}" for first, last in missing)
             raise ValueError(f"{coverage}\n不足範囲 {ranges}（連休判定に必要な前後の日を含む）")
 
-        assign_list = assign_data.create_calendar(start, end, holiday_data.dates)
+        assign_list = assign_data.create_calendar(start, end, holiday_data.dates, min_holiday_streak)
         day_slots = sum(assign.is_holiday() for assign in assign_list)
         self.period_text.set(f"{period_summary}・日直 {day_slots}枠")
         self.holiday_text.set(coverage)

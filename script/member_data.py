@@ -32,6 +32,12 @@ class MemberState:
         is_allow_night: bool,
         is_allow_firstday: bool,
         is_prefer_firstday: bool,
+        *,
+        monthly_day_count: int | None = None,
+        monthly_night_count: int | None = None,
+        night_excluded_weekdays: frozenset[int] = frozenset(),
+        min_holiday_streak: int = 0,
+        allow_night_before_holiday: bool = False,
     ):
         # メンバー情報
         self.label = label
@@ -42,6 +48,11 @@ class MemberState:
         self.is_allow_night = is_allow_night
         self.is_allow_firstday = is_allow_firstday
         self.is_prefer_firstday = is_prefer_firstday
+        self.monthly_day_count = monthly_day_count
+        self.monthly_night_count = monthly_night_count
+        self.night_excluded_weekdays = night_excluded_weekdays
+        self.min_holiday_streak = min_holiday_streak
+        self.allow_night_before_holiday = allow_night_before_holiday
 
         # 計算中の集計と直近の勤務日
         self.assigned_num = [0, 0]  # 当直、日直の順

@@ -13,6 +13,7 @@
 # 外部モジュール
 import calendar
 from datetime import date, timedelta
+from itertools import groupby
 
 # 内部モジュール
 import member_data
@@ -36,13 +37,15 @@ class Assign:
     # ----------------------------------
     # 初期化
     def __init__(
-        self, year: int, month: int, date: int, weekday: int, is_holiday: bool
+        self, year: int, month: int, date: int, weekday: int, is_holiday: bool,
+        *, holiday_streak: int = 0,
     ):
         self.__year = year
         self.__month = month
         self.__date = date
         self.__weekday = weekday
         self.__is_holiday = is_holiday
+        self.__holiday_streak = holiday_streak
         self.__is_akenashi = False
         self.__is_firstday = False
         self.__assign_night = "-"
@@ -79,6 +82,9 @@ class Assign:
     def is_holiday(self) -> bool:
         return self.__is_holiday
 
+    def is_long_holiday(self, minimum: int) -> bool:
+        return 0 < minimum <= self.__holiday_streak
+
     def is_akenashi(self) -> bool:
         return self.__is_akenashi
 
@@ -103,22 +109,42 @@ def calendar_period(start_year: int, start_month: int, duration_month: int):
     return start, end
 
 
-def holiday_period(start: date, end: date):
-    return start - timedelta(days=1), end + timedelta(days=2)
+def holiday_period(start: date, end: date, min_holiday_streak: int = 0):
+    surrounding_days = min_holiday_streak - 1
+    return (
+        start - timedelta(days=max(1, surrounding_days)),
+        end + timedelta(days=max(2, surrounding_days)),
+    )
 
 
 # ----------------------------------
 # カレンダー（アサイン情報のリスト）を作成
-def create_calendar(start: date, end: date, holidays: frozenset[date]) -> list[Assign]:
+def create_calendar(
+    start: date, end: date, holidays: frozenset[date], min_holiday_streak: int = 0
+) -> list[Assign]:
     def is_holiday(day):
         return day.weekday() >= 5 or day in holidays
+
+    holiday_streaks = {}
+    if min_holiday_streak:
+        # 対象期間外に続く休日も含め、設定された最大日数まで連休を数える
+        first, last = holiday_period(start, end, min_holiday_streak)
+        dates = (first + timedelta(days=offset) for offset in range((last - first).days + 1))
+        for is_holiday_group, group in groupby(dates, key=is_holiday):
+            if is_holiday_group:
+                run = list(group)
+                count = min(len(run), min_holiday_streak)
+                holiday_streaks.update((day, count) for day in run)
 
     assign_list = []
     day = start
     while day <= end:
         today_holiday = is_holiday(day)
         tomorrow_holiday = is_holiday(day + timedelta(days=1))
-        assign = Assign(day.year, day.month, day.day, (day.weekday() + 1) % 7, today_holiday)
+        assign = Assign(
+            day.year, day.month, day.day, (day.weekday() + 1) % 7, today_holiday,
+            holiday_streak=holiday_streaks.get(day, 0),
+        )
         assign.set_is_akenashi(tomorrow_holiday)
         # 前後が平日で、ちょうど2日間続く休日の初日
         assign.set_is_firstday(
