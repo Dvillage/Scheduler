@@ -1,6 +1,8 @@
 # Schedulerの使い方
 
-Schedulerは、病院の日直と当直の勤務表を作るWindowsアプリです。**日直**は土曜・日曜・祝日の昼の勤務、**当直**は毎日の夜の勤務です。休日は昼と夜に別々の人が入ります。
+Schedulerは、日直と当直の勤務表を作るWindowsアプリです。**日直**は土曜・日曜・祝日の昼の勤務、**当直**は毎日の夜の勤務です。休日は昼と夜に別々の人が入ります。
+
+Windows版の最新版は [GitHub Releases](https://github.com/Dvillage/Scheduler/releases/latest) からダウンロードできます。
 
 ## 勤務表を作る
 
@@ -24,6 +26,8 @@ Schedulerは、病院の日直と当直の勤務表を作るWindowsアプリで�
 勤務間隔はどちらも1〜30日で指定できます。「2連休初日」は、前後が平日で、休みがちょうど2日続く場合の初日です。たとえば月曜が祝日で土曜から3連休になる場合、その土曜は該当しません。
 
 ## 祝日データを更新する
+
+祝日CSVの出典は [内閣府「国民の祝日について」](https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html) です。収録範囲を記録する `holiday_coverage.csv` はSchedulerが作成します。[内閣府ホームページ利用規約](https://www.cao.go.jp/notice/rule.html)
 
 「祝日自動取得」を押すと、接続先 `https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv` を表示します。「OK」を押すと、内閣府の公式CSVをHTTPSで取得します。Schedulerがネットワークにアクセスするのはこの操作のときだけです。
 
@@ -61,4 +65,8 @@ Pythonから起動する場合は、プロジェクトのフォルダで `python
 
 配布用ファイルを作る場合は、PythonとPyInstallerを用意します。`setting` に `syukujitsu.csv` と `holiday_coverage.csv` をそろえ、`create_exe.bat` を実行してください。`syukujitsu.csv` はプロジェクトのダウンロードには含まれません。
 
-`dist` にできた `Scheduler.exe`、`readme.md`、`setting` フォルダをまとめて配布します。`setting` の同梱ファイルは `syukujitsu.csv`、`holiday_coverage.csv`、`scheduler.ico` です。
+`dist` にできた `Scheduler.exe`、`readme.md`、`setting` と `licenses` の各フォルダをまとめて配布します。`setting` の同梱ファイルは `syukujitsu.csv`、`holiday_coverage.csv`、`scheduler.ico` です。
+
+### 第三者ライセンス
+
+Windows配布版の `licenses` フォルダに、CPythonと同梱ライブラリ、Tcl/Tk、OpenSSL、zlib、libmpdec、Unicodeデータ、PyInstallerのライセンスを収録しています。CPythonを同梱する際にソースコードは変更していません。PyInstallerのランタイムフックは Apache License 2.0 です。

@@ -29,6 +29,13 @@ for %%F in (syukujitsu.csv holiday_coverage.csv scheduler.ico) do (
 copy /y "readme.md" "dist\readme.md" >nul
 if errorlevel 1 goto :error
 
+REM 配布する実行ファイルに含まれる第三者コンポーネントのライセンスをコピーする
+if not exist "dist\licenses" mkdir "dist\licenses"
+copy /y "licenses\*.txt" "dist\licenses\" >nul
+if errorlevel 1 goto :error
+python -c "from importlib.metadata import distribution; from pathlib import Path; from shutil import copyfile; import sys; out = Path('dist/licenses'); copyfile(Path(sys.base_prefix) / 'LICENSE.txt', out / 'Python-Windows.txt'); package = distribution('PyInstaller'); license_file = next(path for path in package.files if path.name == 'COPYING.txt' and '.dist-info' in path.parts[0]); copyfile(package.locate_file(license_file), out / 'PyInstaller.txt')"
+if errorlevel 1 goto :error
+
 echo distフォルダに配布ファイルを作成しました。
 popd
 pause
