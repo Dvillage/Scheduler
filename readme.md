@@ -35,7 +35,12 @@ Windows版の最新版は [GitHub Releases](https://github.com/Dvillage/Schedule
 
 ### 職場独自の休日を追加する
 
-`setting/workplace_holidays.csv` を作り、見出しなしで `2026/12/29,年末休業` のように日付と休日名を1行ずつ書きます。保存後に「祝日データ再読み込み」を押します。公式データを更新しても、このファイルの休日は引き継がれます。これまで `syukujitsu.csv` に追記していた場合は、自動取得の前に独自の休日の行をこちらへコピーしてください。土曜と日曜は自動で休日になります。
+同梱の `setting/workplace_holidays.csv` には、職場独自の休日の初期設定として毎年12月29日〜1月3日が登録されています。職場に合わせて行を追加・削除できます。見出しを入れず、日付と休日名をカンマで区切って1行ずつ書きます。
+
+- `2026/12/28,臨時休業` のように `年/月/日` で書くと、その年のその日だけが休日になります。
+- `12/29,年末年始休業` のように `月/日` で書くと、祝日データの収録範囲内で毎年適用されます。`2/29` はうるう年に適用されます。
+
+保存後に「祝日データ再読み込み」を押します。公式データを更新しても、このファイルの休日は引き継がれます。これまで `syukujitsu.csv` に追記していた場合は、自動取得の前に独自の休日の行をこちらへコピーしてください。土曜と日曜は自動で休日になります。
 
 ### 手動で更新する
 
@@ -65,7 +70,7 @@ Pythonから起動する場合は、プロジェクトのフォルダで `python
 
 配布用ファイルを作る場合は、PythonとPyInstallerを用意します。`setting` に `syukujitsu.csv` と `holiday_coverage.csv` をそろえ、`create_exe.bat` を実行してください。`syukujitsu.csv` はプロジェクトのダウンロードには含まれません。
 
-`dist` にできた `Scheduler.exe`、`readme.md`、`setting` と `licenses` の各フォルダをまとめて配布します。`setting` の同梱ファイルは `syukujitsu.csv`、`holiday_coverage.csv`、`scheduler.ico` です。
+`dist` にできた `Scheduler.exe`、`readme.md`、`setting` と `licenses` の各フォルダをまとめて配布します。`setting` の同梱ファイルは `syukujitsu.csv`、`holiday_coverage.csv`、`workplace_holidays.csv`、`scheduler.ico` です。
 
 ### 第三者ライセンス
 

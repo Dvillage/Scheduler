@@ -22,6 +22,48 @@ from settings import Settings
 
 
 class HolidayTests(unittest.TestCase):
+    def test_workplace_holidays_mix_fixed_and_recurring_dates(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / holidays.COVERAGE_FILE_NAME).write_text("2024/3/1,2029/2/1\n")
+            (folder / holidays.HOLIDAY_FILE_NAME).write_text(
+                f"{holidays.DATE_HEADER},{holidays.NAME_HEADER}\n", encoding="utf-8",
+            )
+            (folder / holidays.WORKPLACE_FILE_NAME).write_text(
+                "4/30,毎年の休日\n2/29,うるう年の休日\n2025/5/8,一度だけの休日\n2030/6/1,収録範囲外\n",
+                encoding="utf-8",
+            )
+            data = holidays.HolidayData.load(folder)
+            expected = {date(year, 4, 30) for year in range(2024, 2029)}
+            expected.update((date(2028, 2, 29), date(2025, 5, 8), date(2030, 6, 1)))
+            self.assertEqual(data.dates, expected)
+
+    def test_workplace_default_holidays_cover_year_end_and_new_year(self):
+        source = Path(__file__).resolve().parents[1] / "setting" / holidays.WORKPLACE_FILE_NAME
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / holidays.COVERAGE_FILE_NAME).write_text("2026/1/1,2027/12/31\n")
+            (folder / holidays.HOLIDAY_FILE_NAME).write_text(
+                f"{holidays.DATE_HEADER},{holidays.NAME_HEADER}\n2027/1/1,元日\n", encoding="utf-8",
+            )
+            (folder / holidays.WORKPLACE_FILE_NAME).write_bytes(source.read_bytes())
+            data = holidays.HolidayData.load(folder)
+            self.assertEqual(len(data.dates), 12)
+            calendar = assign_data.create_calendar(date(2026, 12, 28), date(2027, 1, 4), data.dates)
+            self.assertEqual([day.is_holiday() for day in calendar], [False, *([True] * 6), False])
+            self.assertTrue(calendar[0].is_akenashi())
+
+    def test_invalid_recurring_workplace_holiday_reports_line(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / holidays.COVERAGE_FILE_NAME).write_text("2026/1/1,2027/12/31\n")
+            (folder / holidays.HOLIDAY_FILE_NAME).write_text(
+                f"{holidays.DATE_HEADER},{holidays.NAME_HEADER}\n", encoding="utf-8",
+            )
+            (folder / holidays.WORKPLACE_FILE_NAME).write_text("12/29,休業\n4/31,無効\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"workplace_holidays\.csvの2行目.*年/月/日または月/日"):
+                holidays.HolidayData.load(folder)
+
     def test_cancelling_download_confirmation_starts_no_worker(self):
         app = Mock(_busy=False)
         with patch("interface.messagebox.askokcancel", return_value=False) as confirm:

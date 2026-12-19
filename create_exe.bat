@@ -13,6 +13,10 @@ if not exist "setting\holiday_coverage.csv" (
     echo setting\holiday_coverage.csv がありません。readme.mdを参照してください。
     goto :error
 )
+if not exist "setting\workplace_holidays.csv" (
+    echo setting\workplace_holidays.csv がありません。readme.mdを参照してください。
+    goto :error
+)
 
 REM PyInstallerのキャッシュと配布ファイルをプロジェクト内に作成する
 set "PYINSTALLER_CONFIG_DIR=%CD%uild\pyinstaller-cache"
@@ -22,7 +26,7 @@ if not exist "dist\Scheduler.exe" goto :error
 
 REM 配布用の同梱ファイルをコピーする
 if not exist "dist\setting" mkdir "dist\setting"
-for %%F in (syukujitsu.csv holiday_coverage.csv scheduler.ico) do (
+for %%F in (syukujitsu.csv holiday_coverage.csv workplace_holidays.csv scheduler.ico) do (
     copy /y "setting\%%F" "dist\setting\%%F" >nul
     if errorlevel 1 goto :error
 )

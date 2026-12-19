@@ -2,6 +2,7 @@
 # 祝日CSVの読み込みと収録範囲の確認
 # ----------------------------------
 
+from calendar import isleap
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -18,14 +19,32 @@ DATE_HEADER = "国民の祝日・休日月日"
 NAME_HEADER = "国民の祝日・休日名称"
 
 
-def _read_date(value, path, line):
+def _read_date(value, path, line, *, allow_recurring=False):
+    parts = value.strip().split("/")
+    if allow_recurring and len(parts) == 2:
+        # 2月29日も毎年の休日として指定できるよう、うるう年で日付を検証する
+        parts.insert(0, "2000")
     try:
-        year, month, day = map(int, value.strip().split("/"))
+        year, month, day = map(int, parts)
         return date(year, month, day)
     except ValueError:
+        date_format = "年/月/日または月/日" if allow_recurring else "年/月/日"
         raise ValueError(
-            f"{path.name}の{line}行目の日付「{value}」が不正です。年/月/日で入力してください"
+            f"{path.name}の{line}行目の日付「{value}」が不正です。{date_format}で入力してください"
         ) from None
+
+
+def _read_workplace_dates(value, path, line, first, last):
+    holiday = _read_date(value, path, line, allow_recurring=True)
+    if value.count("/") != 1:
+        yield holiday
+        return
+    for year in range(first.year, last.year + 1):
+        if (holiday.month, holiday.day) == (2, 29) and not isleap(year):
+            continue
+        occurrence = holiday.replace(year=year)
+        if first <= occurrence <= last:
+            yield occurrence
 
 
 @dataclass(frozen=True)
@@ -85,7 +104,7 @@ class HolidayData:
             rows = csv_util.read_csv(workplace_path, detect_delimiter=False)
             for line, row in enumerate(rows, 1):
                 if row and any(value.strip() for value in row):
-                    dates.add(_read_date(row[0], workplace_path, line))
+                    dates.update(_read_workplace_dates(row[0], workplace_path, line, first, last))
         return cls(frozenset(dates), first, last)
 
     def missing_ranges(self, start: date, end: date) -> list[tuple[date, date]]:
